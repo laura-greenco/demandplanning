@@ -1,0 +1,327 @@
+Quiero una app dashboard ejecutiva para monitoreo de fill rate de proveedores de Green&Co.
+
+Los datos vienen de Google Sheets y ya están procesados en estas tablas:
+- dash_semanal_proveedor
+- dash_marca_conserva
+- dash_sku
+
+Necesito una interfaz moderna, ejecutiva y visualmente prolija, con colores de marca Green&Co.
+
+Objetivo:
+- mostrar fill rate total
+- evolución semanal
+- ranking de proveedores
+- análisis por marca y conservación
+- detalle por SKU
+- filtros por proveedor, semana, marca y conservación
+
+Quiero:
+- home con KPIs principales
+- gráficos de tendencia
+- tablas con semáforos de fill rate
+- vista ejecutiva para socios
+- vista más analítica para Matías Paz
+- diseño moderno tipo BI/app, no planilla
+
+Usar una paleta verde, neutros claros y alertas en amarillo/rojo.
+Priorizar claridad, jerarquía visual y lectura rápida.
+
+Si querés, te armo el prompt completo para Replit, ya listo para pegar, usando exactamente las tablas que generaste.
+
+Dame el prompt completo para replit
+
+Claro. Te dejo un prompt completo, bien bajado a tierra, para pegar en Replit y que te arme el dashboard usando lo que ya construiste en Apps Script / Google Sheets.
+
+Podés pegarlo casi tal cual.
+
+Quiero que construyas una app web ejecutiva y analítica para Green&Co, enfocada en monitorear el fill rate de proveedores y su evolución, usando como fuente de datos Google Sheets.
+
+CONTEXTO
+Ya tengo la lógica de procesamiento hecha en Google Apps Script y Google Sheets.
+Los datos ya están consolidados y disponibles en estas tablas/hojas:
+
+1. dash_semanal_proveedor
+2. dash_marca_conserva
+3. dash_sku
+4. opcionalmente fact_fill_rate e inconsistencias para drill-down
+
+OBJETIVO DEL DASHBOARD
+Necesito un dashboard moderno, claro, ejecutivo y visualmente prolijo, para que lo puedan ver socios y líderes de Green&Co.
+
+Debe servir para:
+- monitorear fill rate general de proveedores
+- ver evolución semanal
+- detectar proveedores críticos
+- analizar por marca y conservación
+- analizar detalle por SKU
+- mostrar variaciones de unidades pedidas y recibidas para negociación con proveedores
+- tener una vista ejecutiva para socios
+- tener una vista más analítica para Matías Paz
+
+IMPORTANTE SOBRE LA LOGICA DE NEGOCIO
+Los datos ya vienen procesados desde Google Sheets, pero la app debe respetar esta lógica conceptual:
+
+- una OC anulada NO impacta fill rate
+- una OC cumplida/cerrada SI impacta fill rate
+- el fill rate representa unidades recibidas / unidades pedidas
+- el foco principal es performance de proveedor y tendencia semanal
+- el detalle por SKU sirve como soporte de análisis y negociación
+- marca y conservación son dimensiones clave de análisis
+
+FUENTE DE DATOS
+Quiero conectar la app a Google Sheets.
+Necesito que propongas la forma más simple y estable de hacerlo.
+
+Opciones válidas:
+- consumir un Google Sheet publicado como CSV/JSON
+- consumir desde un endpoint de Apps Script Web App
+- usar datos mock al principio y dejar desacoplada la capa de fetch
+
+Idealmente quiero que la app quede preparada para que luego yo solo cambie la URL de la fuente de datos.
+
+HOJAS DISPONIBLES Y ESTRUCTURA ESPERADA
+
+1) dash_semanal_proveedor
+Campos esperados:
+- semana
+- proveedor
+- unidades_pedidas
+- unidades_recibidas
+- unidades_rechazadas
+- fill_rate
+
+2) dash_marca_conserva
+Campos esperados:
+- proveedor
+- marca
+- conservacion
+- unidades_pedidas
+- unidades_recibidas
+- fill_rate
+
+3) dash_sku
+Campos esperados:
+- proveedor
+- sku
+- descripcion
+- marca
+- conservacion
+- unidades_pedidas
+- unidades_recibidas
+- fill_rate
+
+4) opcional: inconsistencias
+Campos esperados:
+- tipo_inconsistencia
+- oc
+- sku
+- proveedor
+- descripcion
+- detalle
+
+REQUERIMIENTO DE DISEÑO
+Quiero una interfaz tipo dashboard ejecutivo, no una planilla.
+
+Estilo:
+- moderno
+- limpio
+- profesional
+- lectura rápida
+- con jerarquía visual clara
+- visualmente superior a Looker Studio básico
+
+Paleta sugerida inspirada en Green&Co:
+- verdes como color principal
+- neutros claros para fondo
+- amarillo para advertencia
+- rojo para problemas
+- tarjetas blancas o muy suaves con sombras sutiles
+- estilo sobrio y ejecutivo, no infantil ni cargado
+
+La app debe sentirse como un producto interno premium.
+
+REQUERIMIENTO DE UX
+La navegación debe ser muy simple.
+
+Quiero una estructura con:
+- una vista ejecutiva principal
+- tabs o secciones secundarias
+- filtros globales visibles
+- tablas y gráficos fáciles de leer
+- métricas con semáforos
+
+Debe estar optimizada para desktop.
+
+SECCIONES / PANTALLAS REQUERIDAS
+
+1. VISTA EJECUTIVA PRINCIPAL
+Debe incluir:
+- KPI de fill rate total
+- KPI de unidades pedidas
+- KPI de unidades recibidas
+- KPI de proveedores activos
+- KPI de proveedores críticos
+- gráfico de evolución semanal de fill rate
+- ranking de proveedores con peor fill rate
+- resumen visual de variación de unidades pedidas y recibidas
+
+Esta pantalla debe responder rápido:
+- cómo estamos
+- quién está fallando
+- si estamos mejor o peor que antes
+
+2. ANALISIS POR PROVEEDOR
+Debe incluir:
+- tabla con proveedores
+- fill rate
+- unidades pedidas
+- unidades recibidas
+- unidades rechazadas
+- variación vs período anterior
+- posibilidad de filtrar por proveedor
+- ranking ordenado asc/desc
+- semáforos por nivel de fill rate
+
+3. ANALISIS POR MARCA Y CONSERVACION
+Debe incluir:
+- vista agrupada por proveedor + marca + conservación
+- fill rate
+- unidades pedidas
+- unidades recibidas
+- filtros
+- opción de detectar patrones de bajo desempeño
+
+4. ANALISIS POR SKU
+Debe incluir:
+- proveedor
+- sku
+- descripcion
+- marca
+- conservacion
+- unidades pedidas
+- unidades recibidas
+- fill rate
+- orden por peor fill rate
+- filtros por proveedor, marca y conservación
+
+Esta vista está pensada para negociación y análisis fino.
+
+5. INCONSISTENCIAS (opcional, si conectamos esa hoja)
+Debe incluir:
+- tabla simple con inconsistencias
+- filtros por proveedor y tipo
+- badges o alertas visuales
+
+FILTROS GLOBALES
+Quiero filtros globales visibles arriba o en sidebar para:
+- proveedor
+- semana
+- marca
+- conservación
+
+Si una fuente no tiene todos los campos, usar solo los aplicables.
+
+GRAFICOS REQUERIDOS
+Quiero que el dashboard incluya al menos:
+
+- cards KPI
+- line chart para evolución semanal
+- bar chart para ranking de proveedores
+- tablas con formato condicional
+- badges / semáforos para fill rate
+- opcionalmente donut o stacked bar si aporta claridad
+
+No quiero gráficos decorativos sin valor analítico.
+
+REGLAS VISUALES DE FILL RATE
+Aplicar semáforos consistentes:
+- fill rate >= 0.90 -> verde
+- fill rate >= 0.75 y < 0.90 -> amarillo
+- fill rate < 0.75 -> rojo
+
+Mostrar fill rate como porcentaje legible.
+Ejemplo: 82.4%
+
+VARIACIONES
+Necesito que la app calcule y muestre variaciones de:
+- unidades pedidas
+- unidades recibidas
+- fill rate
+
+Idealmente comparando:
+- semana actual vs semana anterior
+o, si es más simple:
+- último período disponible vs período anterior
+
+Si hace falta, inferir esto desde dash_semanal_proveedor agrupando por semana y proveedor.
+
+ARQUITECTURA TECNICA
+Quiero una app moderna en Replit.
+
+Preferencias:
+- frontend en React
+- visual moderno
+- código limpio y mantenible
+- componentes reutilizables
+- estructura clara
+
+Podés usar:
+- React
+- TypeScript si lo ves conveniente
+- Tailwind para estilos
+- Recharts para gráficos
+- componentes UI prolijos
+- mock data adapter + data service real
+
+IMPORTANTE
+Desacoplar la capa de datos del frontend.
+Quiero algo así:
+- src/services/dataService
+- src/components
+- src/pages o tabs
+- configuración de colores / theme separada
+
+Quiero que el proyecto quede listo para luego conectar una URL real de Google Sheets o Apps Script sin rehacer el dashboard.
+
+REQUERIMIENTO DE IMPLEMENTACION
+Construí un MVP funcional completo con:
+- layout principal
+- KPIs
+- gráficos
+- tablas
+- filtros
+- datos de ejemplo o mocks si no hay conexión real todavía
+- estructura preparada para conectar la fuente real
+
+Primero priorizá que quede:
+1. usable
+2. visualmente bueno
+3. claro para dirección
+4. fácil de adaptar a mis datos reales
+
+CONSIDERACIONES DE DATOS
+Tener en cuenta:
+- semanas pueden venir como texto tipo YYYY-W## o similar
+- fill_rate puede venir como decimal (0.82) y hay que mostrarlo como %
+- algunos campos pueden venir vacíos
+- proveedor puede tener nombres largos
+- marca o conservación pueden faltar en algunas filas
+
+Manejar bien esos casos.
+
+ENTREGABLE ESPERADO
+Quiero que me devuelvas una app funcional dentro de Replit con:
+- home ejecutiva
+- análisis por proveedor
+- análisis por marca/conservación
+- análisis por sku
+- estilo Green&Co
+- código ordenado
+- instrucciones claras para dónde conectar la fuente real
+
+PEDIDO FINAL
+Tomá decisiones razonables de UX/UI y arquitectura para que el dashboard se vea realmente profesional.
+No hagas algo genérico ni escolar.
+Quiero un dashboard ejecutivo, moderno y visualmente fuerte, listo para mostrar internamente.
+
+Si no conectás la fuente real al principio, armá un adapter de datos mock con la misma estructura esperada para poder reemplazarlo después fácilmente.

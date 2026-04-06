@@ -3,13 +3,15 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Green&Co Fill Rate Dashboard API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: dashboard
+    description: Dashboard data endpoints
 paths:
   /healthz:
     get:
@@ -24,6 +26,115 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get executive summary KPIs
+      description: Returns overall fill rate KPIs, active providers, critical providers
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/weekly:
+    get:
+      operationId: getWeeklyData
+      tags: [dashboard]
+      summary: Get weekly fill rate by provider
+      parameters:
+        - name: proveedor
+          in: query
+          schema:
+            type: string
+        - name: semana
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Weekly data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WeeklyProviderRow"
+
+  /dashboard/marca-conserva:
+    get:
+      operationId: getMarcaConservaData
+      tags: [dashboard]
+      summary: Get fill rate by brand and conservation
+      parameters:
+        - name: proveedor
+          in: query
+          schema:
+            type: string
+        - name: marca
+          in: query
+          schema:
+            type: string
+        - name: conservacion
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Brand and conservation data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MarcaConservaRow"
+
+  /dashboard/sku:
+    get:
+      operationId: getSkuData
+      tags: [dashboard]
+      summary: Get fill rate by SKU
+      parameters:
+        - name: proveedor
+          in: query
+          schema:
+            type: string
+        - name: marca
+          in: query
+          schema:
+            type: string
+        - name: conservacion
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: SKU data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SkuRow"
+
+  /dashboard/filters:
+    get:
+      operationId: getFilterOptions
+      tags: [dashboard]
+      summary: Get available filter options
+      description: Returns unique values for all filter dropdowns
+      responses:
+        "200":
+          description: Filter options
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilterOptions"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +145,131 @@ components:
       required:
         - status
 
+    DashboardSummary:
+      type: object
+      properties:
+        fillRateTotal:
+          type: number
+        fillRatePrevio:
+          type: number
+        unidadesPedidas:
+          type: integer
+        unidadesRecibidas:
+          type: integer
+        unidadesRechazadas:
+          type: integer
+        proveedoresActivos:
+          type: integer
+        proveedoresCriticos:
+          type: integer
+        ultimaSemana:
+          type: string
+      required:
+        - fillRateTotal
+        - fillRatePrevio
+        - unidadesPedidas
+        - unidadesRecibidas
+        - unidadesRechazadas
+        - proveedoresActivos
+        - proveedoresCriticos
+        - ultimaSemana
+
+    WeeklyProviderRow:
+      type: object
+      properties:
+        semana:
+          type: string
+        proveedor:
+          type: string
+        unidadesPedidas:
+          type: integer
+        unidadesRecibidas:
+          type: integer
+        unidadesRechazadas:
+          type: integer
+        fillRate:
+          type: number
+      required:
+        - semana
+        - proveedor
+        - unidadesPedidas
+        - unidadesRecibidas
+        - unidadesRechazadas
+        - fillRate
+
+    MarcaConservaRow:
+      type: object
+      properties:
+        proveedor:
+          type: string
+        marca:
+          type: string
+        conservacion:
+          type: string
+        unidadesPedidas:
+          type: integer
+        unidadesRecibidas:
+          type: integer
+        fillRate:
+          type: number
+      required:
+        - proveedor
+        - marca
+        - conservacion
+        - unidadesPedidas
+        - unidadesRecibidas
+        - fillRate
+
+    SkuRow:
+      type: object
+      properties:
+        proveedor:
+          type: string
+        sku:
+          type: string
+        descripcion:
+          type: string
+        marca:
+          type: string
+        conservacion:
+          type: string
+        unidadesPedidas:
+          type: integer
+        unidadesRecibidas:
+          type: integer
+        fillRate:
+          type: number
+      required:
+        - proveedor
+        - sku
+        - descripcion
+        - marca
+        - conservacion
+        - unidadesPedidas
+        - unidadesRecibidas
+        - fillRate
+
+    FilterOptions:
+      type: object
+      properties:
+        proveedores:
+          type: array
+          items:
+            type: string
+        semanas:
+          type: array
+          items:
+            type: string
+        marcas:
+          type: array
+          items:
+            type: string
+        conservaciones:
+          type: array
+          items:
+            type: string
+      required:
+        - proveedores
+        - semanas
+        - marcas
+        - conservaciones

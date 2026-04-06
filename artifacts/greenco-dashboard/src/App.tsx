@@ -1,0 +1,45 @@
+import { Switch, Route, Router as WouterRouter } from "wouter";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { FilterProvider } from "@/hooks/use-filters";
+import { AppLayout } from "@/components/layout";
+import NotFound from "@/pages/not-found";
+
+import ExecutiveOverview from "@/pages/executive-overview";
+import ProviderAnalysis from "@/pages/provider-analysis";
+import BrandConservation from "@/pages/brand-conservation";
+import SkuDetail from "@/pages/sku-detail";
+
+const queryClient = new QueryClient();
+
+function Router() {
+  return (
+    <AppLayout>
+      <Switch>
+        <Route path="/" component={ExecutiveOverview} />
+        <Route path="/proveedores" component={ProviderAnalysis} />
+        <Route path="/marca-conserva" component={BrandConservation} />
+        <Route path="/sku" component={SkuDetail} />
+        <Route component={NotFound} />
+      </Switch>
+    </AppLayout>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <FilterProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <Router />
+          </WouterRouter>
+        </FilterProvider>
+        <Toaster />
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;
