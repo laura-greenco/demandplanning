@@ -1,10 +1,13 @@
+import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Users, PackageSearch, Boxes, Filter, X } from "lucide-react";
+import { LayoutDashboard, Users, PackageSearch, Boxes, Filter, X, RefreshCw, CheckCircle2 } from "lucide-react";
 import { useGetFilterOptions } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useFilters } from "@/hooks/use-filters";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 function Sidebar() {
   const [location] = useLocation();
@@ -61,6 +64,66 @@ function Sidebar() {
         </div>
       </div>
     </div>
+  );
+}
+
+function SyncButton() {
+  const queryClient = useQueryClient();
+  const [state, setState] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [lastSynced, setLastSynced] = useState<string | null>(null);
+
+  const handleSync = async () => {
+    setState("loading");
+    try {
+      const res = await fetch("/api/dashboard/sync", { method: "POST" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setLastSynced(new Date(data.syncedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }));
+      await queryClient.invalidateQueries();
+      setState("done");
+      setTimeout(() => setState("idle"), 4000);
+    } catch {
+      setState("error");
+      setTimeout(() => setState("idle"), 4000);
+    }
+  };
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleSync}
+          disabled={state === "loading"}
+          className={`ml-auto h-8 text-xs px-3 shrink-0 transition-all ${
+            state === "done"
+              ? "border-green-300 bg-green-50 text-green-700 hover:bg-green-50"
+              : state === "error"
+              ? "border-red-300 bg-red-50 text-red-700 hover:bg-red-50"
+              : ""
+          }`}
+        >
+          {state === "loading" ? (
+            <RefreshCw className="w-3 h-3 mr-1.5 animate-spin" />
+          ) : state === "done" ? (
+            <CheckCircle2 className="w-3 h-3 mr-1.5" />
+          ) : (
+            <RefreshCw className="w-3 h-3 mr-1.5" />
+          )}
+          {state === "loading"
+            ? "Sincronizando..."
+            : state === "done"
+            ? `Actualizado ${lastSynced ?? ""}`
+            : state === "error"
+            ? "Error al sincronizar"
+            : "Sincronizar datos"}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="text-xs max-w-56">
+        Importa los datos más recientes desde Google Sheets y actualiza el dashboard.
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -147,6 +210,8 @@ function GlobalFilters() {
           </Badge>
         </Button>
       )}
+
+      <SyncButton />
     </div>
   );
 }

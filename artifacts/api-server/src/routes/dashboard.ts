@@ -209,10 +209,10 @@ router.get("/dashboard/filters", async (req, res): Promise<void> => {
       .from(dashMarcaConservaTable),
   ]);
 
-  const proveedores = [...new Set(semanalRows.map((r) => r.proveedor))].sort();
-  const semanas = [...new Set(semanalRows.map((r) => r.semana))].sort();
-  const marcas = [...new Set(marcaRows.map((r) => r.marca))].sort();
-  const conservaciones = [...new Set(marcaRows.map((r) => r.conservacion))].sort();
+  const proveedores = [...new Set(semanalRows.map((r) => r.proveedor).filter(Boolean))].sort();
+  const semanas = [...new Set(semanalRows.map((r) => r.semana).filter(Boolean))].sort();
+  const marcas = [...new Set(marcaRows.map((r) => r.marca).filter(Boolean))].sort();
+  const conservaciones = [...new Set(marcaRows.map((r) => r.conservacion).filter(Boolean))].sort();
 
   res.json(
     GetFilterOptionsResponse.parse({

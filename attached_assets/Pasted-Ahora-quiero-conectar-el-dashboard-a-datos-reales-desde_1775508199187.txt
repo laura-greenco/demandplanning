@@ -1,0 +1,100 @@
+Ahora quiero conectar el dashboard a datos reales desde Google Sheets.
+
+Los datos están disponibles como CSV públicos. Usá estos links:
+
+1. dash_semanal_proveedor
+https://docs.google.com/spreadsheets/d/e/2PACX-1vSrisseTukDexFLg-wYyhgjJU13BOmiU5eQEpi1ZCIQs1rPNp35HUECSTgxcSTBVlsbmXC7wN6BNvc5/pub?gid=1144322720&single=true&output=csv
+
+2. dash_marca_conserva
+https://docs.google.com/spreadsheets/d/e/2PACX-1vSrisseTukDexFLg-wYyhgjJU13BOmiU5eQEpi1ZCIQs1rPNp35HUECSTgxcSTBVlsbmXC7wN6BNvc5/pub?gid=982792890&single=true&output=csv
+
+3. dash_sku
+https://docs.google.com/spreadsheets/d/e/2PACX-1vSrisseTukDexFLg-wYyhgjJU13BOmiU5eQEpi1ZCIQs1rPNp35HUECSTgxcSTBVlsbmXC7wN6BNvc5/pub?gid=862488656&single=true&output=csv
+
+Objetivo:
+Reemplazar los datos mock del dashboard actual por estos datos reales, manteniendo todo el diseño actual intacto.
+
+Necesito:
+
+1. Crear una capa de datos desacoplada
+Crear un archivo tipo:
+src/services/dataService.ts
+o
+src/services/dataService.js
+
+2. Implementar estas funciones:
+- getWeeklyProviderData()
+- getBrandData()
+- getSkuData()
+
+3. Cada función debe:
+- hacer fetch al CSV correspondiente
+- parsear el CSV a objetos JS
+- normalizar nombres de columnas si hace falta
+- convertir números correctamente
+- devolver arrays listos para usar en el dashboard
+
+4. Reemplazar los mocks actuales por estas funciones reales
+
+5. Manejar estados:
+- loading
+- error de conexión
+- empty state si no hay datos
+
+6. Mantener el diseño actual del dashboard
+No rehacer la UI. Solo conectar datos reales y ajustar lo necesario para que:
+- KPIs se calculen con datos reales
+- gráficos usen datos reales
+- tablas usen datos reales
+- filtros funcionen con datos reales
+
+Consideraciones importantes de datos:
+- fill_rate puede venir como decimal o porcentaje; detectarlo y normalizarlo
+- unidades_pedidas, unidades_recibidas y unidades_rechazadas deben convertirse a número
+- semanas pueden venir como texto
+- algunos valores pueden venir vacíos
+- proveedor, marca y conservacion pueden tener espacios o inconsistencias leves, limpiarlos con trim
+
+Mapeo esperado:
+
+1. dash_semanal_proveedor
+Campos esperados:
+- semana
+- proveedor
+- unidades_pedidas
+- unidades_recibidas
+- unidades_rechazadas
+- fill_rate
+
+2. dash_marca_conserva
+Campos esperados:
+- proveedor
+- marca
+- conservacion
+- unidades_pedidas
+- unidades_recibidas
+- fill_rate
+
+3. dash_sku
+Campos esperados:
+- proveedor
+- sku
+- descripcion
+- marca
+- conservacion
+- unidades_pedidas
+- unidades_recibidas
+- fill_rate
+
+También quiero que:
+- quede fácil cambiar las URLs después
+- las URLs estén centralizadas en una configuración
+- el código quede limpio y mantenible
+
+Si hay problemas de CORS al hacer fetch directo desde esos links, implementar una solución simple y estable, pero primero probar fetch directo.
+
+No cambies la estructura general del dashboard.
+Prioridad:
+1. conectar datos reales
+2. mantener diseño actual
+3. asegurar que KPI, gráficos y tablas reflejen correctamente los CSV
