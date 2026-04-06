@@ -147,7 +147,7 @@ function GlobalFilters() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos los proveedores</SelectItem>
-            {options?.proveedores?.map((opt) => (
+            {options?.proveedores?.filter(Boolean).map((opt) => (
               <SelectItem key={opt} value={opt}>{opt}</SelectItem>
             ))}
           </SelectContent>
@@ -161,7 +161,7 @@ function GlobalFilters() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todas las semanas</SelectItem>
-            {options?.semanas?.map((opt) => (
+            {options?.semanas?.filter(Boolean).map((opt) => (
               <SelectItem key={opt} value={opt}>{opt}</SelectItem>
             ))}
           </SelectContent>
@@ -175,7 +175,7 @@ function GlobalFilters() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todas las marcas</SelectItem>
-            {options?.marcas?.map((opt) => (
+            {options?.marcas?.filter(Boolean).map((opt) => (
               <SelectItem key={opt} value={opt}>{opt}</SelectItem>
             ))}
           </SelectContent>
@@ -189,7 +189,7 @@ function GlobalFilters() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todas las conservaciones</SelectItem>
-            {options?.conservaciones?.map((opt) => (
+            {options?.conservaciones?.filter(Boolean).map((opt) => (
               <SelectItem key={opt} value={opt}>{opt}</SelectItem>
             ))}
           </SelectContent>
