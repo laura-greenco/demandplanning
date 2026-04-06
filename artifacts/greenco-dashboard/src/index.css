@@ -78,57 +78,65 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  --background: 120 10% 98%; 
-  --foreground: 160 30% 15%; 
-  --border: 150 10% 90%; 
-  --card: 0 0% 100%; 
-  --card-foreground: 160 30% 15%; 
-  --card-border: 150 10% 92%; 
-  --sidebar: 120 10% 96%; 
-  --sidebar-foreground: 160 30% 15%; 
-  --sidebar-border: 150 10% 90%; 
-  --sidebar-primary: 160 40% 25%; 
-  --sidebar-primary-foreground: 0 0% 100%; 
-  --sidebar-accent: 150 20% 85%; 
-  --sidebar-accent-foreground: 160 40% 20%; 
-  --sidebar-ring: 160 40% 25%; 
+  /* Soft warm off-white page background */
+  --background: 60 8% 97%;
+  --foreground: 150 12% 12%;
+  --border: 150 8% 88%;
 
-  --popover: 0 0% 100%; 
-  --popover-foreground: 160 30% 15%; 
-  --popover-border: 150 10% 90%; 
+  /* Cards — pure white, clear elevation */
+  --card: 0 0% 100%;
+  --card-foreground: 150 12% 12%;
+  --card-border: 150 8% 90%;
 
-  --primary: 160 40% 25%; 
-  --primary-foreground: 0 0% 100%; 
-  --secondary: 150 20% 85%; 
-  --secondary-foreground: 160 40% 20%; 
-  --muted: 150 10% 90%; 
-  --muted-foreground: 160 10% 40%; 
-  --accent: 150 20% 85%; 
-  --accent-foreground: 160 40% 20%; 
-  --destructive: 0 84% 60%; 
-  --destructive-foreground: 0 0% 100%; 
+  /* Sidebar — deep forest green */
+  --sidebar: 152 48% 14%;
+  --sidebar-foreground: 150 18% 88%;
+  --sidebar-border: 152 38% 20%;
+  --sidebar-primary: 152 55% 32%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 152 42% 20%;
+  --sidebar-accent-foreground: 150 18% 92%;
+  --sidebar-ring: 142 60% 48%;
 
-  --input: 150 10% 85%; 
-  --ring: 160 40% 25%; 
-  
-  --chart-1: 160 40% 25%; 
-  --chart-2: 150 30% 45%; 
-  --chart-3: 140 20% 65%; 
-  --chart-4: 120 20% 75%; 
-  --chart-5: 100 10% 85%; 
+  --popover: 0 0% 100%;
+  --popover-foreground: 150 12% 12%;
+  --popover-border: 150 8% 88%;
+
+  /* Primary — Green&Co signature deep green */
+  --primary: 152 52% 26%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 150 10% 93%;
+  --secondary-foreground: 150 18% 22%;
+  --muted: 150 8% 92%;
+  --muted-foreground: 150 6% 46%;
+  --accent: 150 18% 91%;
+  --accent-foreground: 152 48% 22%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+
+  --input: 150 8% 84%;
+  --ring: 152 52% 32%;
+
+  /* Chart colors */
+  --chart-1: 152 52% 28%;
+  --chart-2: 38 90% 50%;
+  --chart-3: 0 72% 51%;
+  --chart-4: 213 60% 50%;
+  --chart-5: 150 28% 55%;
 
   --app-font-sans: 'Inter', sans-serif;
   --app-font-serif: Georgia, serif;
   --app-font-mono: Menlo, monospace;
-  --radius: .375rem; 
-  --shadow-2xs: 0px 2px 0px 0px rgba(0, 0, 0, 0.01);
-  --shadow-xs: 0px 2px 0px 0px rgba(0, 0, 0, 0.02);
-  --shadow-sm: 0px 2px 0px 0px rgba(0, 0, 0, 0.02), 0px 1px 2px -1px rgba(0, 0, 0, 0.05);
-  --shadow: 0px 2px 0px 0px rgba(0, 0, 0, 0.02), 0px 1px 2px -1px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0px 2px 0px 0px rgba(0, 0, 0, 0.02), 0px 2px 4px -1px rgba(0, 0, 0, 0.05);
-  --shadow-lg: 0px 2px 0px 0px rgba(0, 0, 0, 0.02), 0px 4px 6px -1px rgba(0, 0, 0, 0.05);
-  --shadow-xl: 0px 2px 0px 0px rgba(0, 0, 0, 0.02), 0px 8px 10px -1px rgba(0, 0, 0, 0.05);
-  --shadow-2xl: 0px 2px 0px 0px rgba(0, 0, 0, 0.02);
+  --radius: 0.5rem;
+  --shadow-2xs: 0px 1px 2px 0px rgba(0,0,0,0.04);
+  --shadow-xs: 0px 1px 3px 0px rgba(0,0,0,0.06);
+  --shadow-sm: 0px 1px 3px 0px rgba(0,0,0,0.06), 0px 1px 2px -1px rgba(0,0,0,0.04);
+  --shadow: 0px 2px 6px 0px rgba(0,0,0,0.07), 0px 1px 2px -1px rgba(0,0,0,0.04);
+  --shadow-md: 0px 4px 10px -1px rgba(0,0,0,0.08), 0px 2px 4px -2px rgba(0,0,0,0.04);
+  --shadow-lg: 0px 8px 16px -2px rgba(0,0,0,0.09), 0px 4px 6px -3px rgba(0,0,0,0.04);
+  --shadow-xl: 0px 16px 24px -4px rgba(0,0,0,0.10), 0px 8px 10px -4px rgba(0,0,0,0.05);
+  --shadow-2xl: 0px 24px 40px -6px rgba(0,0,0,0.12);
   --tracking-normal: 0em;
   --spacing: 0.25rem;
 

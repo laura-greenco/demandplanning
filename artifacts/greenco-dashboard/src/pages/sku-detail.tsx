@@ -2,18 +2,28 @@ import { useState } from "react";
 import { useGetSkuData } from "@workspace/api-client-react";
 import { useFilters } from "@/hooks/use-filters";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SemaphoreBadge } from "@/components/semaphore-badge";
 import { formatNumber } from "@/lib/formatters";
-import { Search, ArrowUpDown, FileText } from "lucide-react";
+import { Search, ArrowUpDown } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+
+const conservacionColor: Record<string, string> = {
+  Refrigerado: "bg-blue-50 text-blue-700 border-blue-200",
+  Congelado: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  Seco: "bg-amber-50 text-amber-700 border-amber-200",
+};
 
 export default function SkuDetail() {
   const { filters } = useFilters();
   const [searchTerm, setSearchTerm] = useState("");
-  const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' }>({ key: 'fillRate', direction: 'asc' }); // Default sort by worst fill rate
+  const [sortConfig, setSortConfig] = useState<{ key: string; direction: "asc" | "desc" }>({
+    key: "fillRate",
+    direction: "asc",
+  });
 
   const { data, isLoading } = useGetSkuData({
     proveedor: filters.proveedor || undefined,
@@ -24,59 +34,54 @@ export default function SkuDetail() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-3xl font-bold tracking-tight">SKU Detail</h2>
-          <p className="text-muted-foreground">Granular item-level view for supplier negotiations.</p>
+        <div>
+          <Skeleton className="h-7 w-48 mb-2" />
+          <Skeleton className="h-4 w-56" />
         </div>
         <Card>
-          <CardHeader>
-            <Skeleton className="h-8 w-64" />
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          </CardContent>
+          <div className="space-y-3 p-6">
+            {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
+          </div>
         </Card>
       </div>
     );
   }
 
-  let tableData = [...(data || [])];
+  let tableData = [...(data ?? [])];
 
   if (searchTerm) {
     const term = searchTerm.toLowerCase();
-    tableData = tableData.filter(item => 
-      item.proveedor.toLowerCase().includes(term) ||
-      item.sku.toLowerCase().includes(term) ||
-      item.descripcion.toLowerCase().includes(term) ||
-      item.marca.toLowerCase().includes(term)
+    tableData = tableData.filter(
+      (item) =>
+        item.proveedor.toLowerCase().includes(term) ||
+        item.sku.toLowerCase().includes(term) ||
+        item.descripcion.toLowerCase().includes(term) ||
+        item.marca.toLowerCase().includes(term)
     );
   }
 
   tableData.sort((a, b) => {
-    const aValue = a[sortConfig.key as keyof typeof a];
-    const bValue = b[sortConfig.key as keyof typeof b];
-    
-    if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
-    if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+    const aVal = a[sortConfig.key as keyof typeof a];
+    const bVal = b[sortConfig.key as keyof typeof b];
+    if (aVal < bVal) return sortConfig.direction === "asc" ? -1 : 1;
+    if (aVal > bVal) return sortConfig.direction === "asc" ? 1 : -1;
     return 0;
   });
 
   const requestSort = (key: string) => {
-    let direction: 'asc' | 'desc' = 'asc';
-    if (sortConfig.key === key && sortConfig.direction === 'asc') {
-      direction = 'desc';
-    }
-    setSortConfig({ key, direction });
+    setSortConfig((prev) => ({
+      key,
+      direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+    }));
   };
 
-  const SortHeader = ({ label, sortKey }: { label: string, sortKey: string }) => (
+  const SortHeader = ({ label, sortKey }: { label: string; sortKey: string }) => (
     <TableHead>
-      <Button variant="ghost" onClick={() => requestSort(sortKey)} className="h-8 px-2 -ml-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1 hover:text-foreground">
+      <Button
+        variant="ghost"
+        onClick={() => requestSort(sortKey)}
+        className="h-8 px-2 -ml-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1 hover:text-foreground"
+      >
         {label}
         <ArrowUpDown className="w-3 h-3" />
       </Button>
@@ -85,53 +90,61 @@ export default function SkuDetail() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-3xl font-bold tracking-tight">SKU Detail</h2>
-        <p className="text-muted-foreground">Granular item-level view for supplier negotiations.</p>
+      <div>
+        <h2 className="text-2xl font-bold tracking-tight">Detalle por SKU</h2>
+        <p className="text-sm text-muted-foreground mt-1">
+          Vista granular por artículo para análisis y negociación con proveedores.
+        </p>
       </div>
 
-      <Card className="shadow-sm border-border overflow-hidden">
-        <div className="p-4 border-b border-border bg-muted/20 flex items-center justify-between">
+      <Card className="shadow-sm overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-border bg-muted/20 flex items-center justify-between">
           <div className="relative w-80">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder="Search SKU, description, brand..." 
-              className="pl-9 h-9 bg-background"
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              placeholder="Buscar SKU, descripción, marca..."
+              className="pl-8 h-8 bg-background text-sm"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <div className="text-sm text-muted-foreground">
-            Showing <span className="font-semibold text-foreground">{tableData.length}</span> items
+          <div className="text-xs text-muted-foreground">
+            Mostrando <span className="font-semibold text-foreground">{tableData.length}</span> artículos
           </div>
         </div>
         <div className="overflow-x-auto">
           <Table>
-            <TableHeader className="bg-muted/40">
+            <TableHeader className="bg-muted/30">
               <TableRow>
                 <SortHeader label="SKU" sortKey="sku" />
-                <SortHeader label="Description" sortKey="descripcion" />
-                <SortHeader label="Provider" sortKey="proveedor" />
-                <SortHeader label="Brand" sortKey="marca" />
-                <SortHeader label="Ordered" sortKey="unidadesPedidas" />
-                <SortHeader label="Received" sortKey="unidadesRecibidas" />
+                <SortHeader label="Descripción" sortKey="descripcion" />
+                <SortHeader label="Proveedor" sortKey="proveedor" />
+                <SortHeader label="Conservación" sortKey="conservacion" />
+                <SortHeader label="Unid. Pedidas" sortKey="unidadesPedidas" />
+                <SortHeader label="Unid. Recibidas" sortKey="unidadesRecibidas" />
                 <SortHeader label="Fill Rate" sortKey="fillRate" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {tableData.map((row, i) => (
-                <TableRow key={i} className="hover:bg-muted/30 transition-colors">
+                <TableRow key={i} className="hover:bg-muted/20 transition-colors">
                   <TableCell className="font-mono text-xs text-muted-foreground">{row.sku}</TableCell>
                   <TableCell>
-                    <div className="font-medium text-sm flex items-center gap-2">
-                      <FileText className="w-3 h-3 text-muted-foreground shrink-0" />
-                      <span className="truncate max-w-[200px] block" title={row.descripcion}>{row.descripcion}</span>
-                    </div>
+                    <span className="text-sm font-medium truncate max-w-[220px] block" title={row.descripcion}>
+                      {row.descripcion}
+                    </span>
                   </TableCell>
                   <TableCell className="text-sm">{row.proveedor}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{row.marca}</TableCell>
-                  <TableCell>{formatNumber(row.unidadesPedidas)}</TableCell>
-                  <TableCell>{formatNumber(row.unidadesRecibidas)}</TableCell>
+                  <TableCell>
+                    <Badge
+                      variant="outline"
+                      className={`font-normal text-xs ${conservacionColor[row.conservacion] ?? "bg-muted text-muted-foreground"}`}
+                    >
+                      {row.conservacion}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-sm">{formatNumber(row.unidadesPedidas)}</TableCell>
+                  <TableCell className="text-sm">{formatNumber(row.unidadesRecibidas)}</TableCell>
                   <TableCell>
                     <SemaphoreBadge fillRate={row.fillRate} />
                   </TableCell>
@@ -139,8 +152,8 @@ export default function SkuDetail() {
               ))}
               {tableData.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
-                    No SKUs found matching your criteria.
+                  <TableCell colSpan={7} className="text-center py-12 text-sm text-muted-foreground">
+                    No se encontraron artículos con los filtros seleccionados.
                   </TableCell>
                 </TableRow>
               )}
