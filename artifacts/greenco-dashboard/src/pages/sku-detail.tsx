@@ -18,6 +18,15 @@ import {
 } from "recharts";
 
 // ---------------------------------------------------------------------------
+// Código modelo base helper
+// ---------------------------------------------------------------------------
+
+function getCodModeloBase(sku: string): string {
+  if (!sku) return "";
+  return sku.split(".")[0].trim().toUpperCase();
+}
+
+// ---------------------------------------------------------------------------
 // Conservation badge colors
 // ---------------------------------------------------------------------------
 
@@ -38,6 +47,7 @@ function getConservacionColor(c: string): string {
 // ---------------------------------------------------------------------------
 
 type SkuRow = {
+  codModeloBase: string;
   codModelo: string;
   descripcion: string;
   proveedor: string;
@@ -86,7 +96,7 @@ function SkuEvolutionPanel({ sku, onClose, semanaFrom, semanaTo }: {
       <SheetContent side="right" className="w-[600px] sm:max-w-[600px] overflow-y-auto">
         <SheetHeader className="mb-6">
           <SheetTitle className="flex flex-col gap-1">
-            <span className="font-mono text-sm text-muted-foreground">{sku.codModelo}</span>
+            <span className="font-mono text-sm text-muted-foreground">{sku.codModeloBase}</span>
             <span className="text-base font-bold leading-snug">{sku.descripcion}</span>
           </SheetTitle>
         </SheetHeader>
@@ -181,7 +191,7 @@ export default function SkuDetail() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedSku, setSelectedSku] = useState<SkuRow | null>(null);
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: "asc" | "desc" }>({
-    key: "fillRate",
+    key: "codModeloBase",
     direction: "asc",
   });
 
@@ -200,21 +210,36 @@ export default function SkuDetail() {
     );
   }
 
-  let tableData: SkuRow[] = (data ?? []).map((r) => ({
-    codModelo: r.codModelo,
-    descripcion: r.descripcion,
-    proveedor: r.proveedor,
-    marcaNormalizada: r.marcaNormalizada,
-    conservacionNormalizada: r.conservacionNormalizada,
-    unidadesPedidas: r.unidadesPedidas,
-    unidadesRecibidas: r.unidadesRecibidas,
-    fillRate: r.fillRate,
-  }));
+  // Aggregate by codModeloBase: sum units, recalculate fill rate, keep first metadata
+  const grouped = new Map<string, SkuRow>();
+  for (const r of data ?? []) {
+    const base = getCodModeloBase(r.codModelo);
+    if (!grouped.has(base)) {
+      grouped.set(base, {
+        codModeloBase: base,
+        codModelo: r.codModelo,
+        descripcion: r.descripcion,
+        proveedor: r.proveedor,
+        marcaNormalizada: r.marcaNormalizada,
+        conservacionNormalizada: r.conservacionNormalizada,
+        unidadesPedidas: 0,
+        unidadesRecibidas: 0,
+        fillRate: 0,
+      });
+    }
+    const entry = grouped.get(base)!;
+    entry.unidadesPedidas += r.unidadesPedidas;
+    entry.unidadesRecibidas += r.unidadesRecibidas;
+    entry.fillRate = entry.unidadesPedidas > 0 ? entry.unidadesRecibidas / entry.unidadesPedidas : 0;
+  }
+
+  let tableData: SkuRow[] = [...grouped.values()];
 
   if (searchTerm) {
     const term = searchTerm.toLowerCase();
     tableData = tableData.filter(
       (item) =>
+        item.codModeloBase.toLowerCase().includes(term) ||
         item.codModelo.toLowerCase().includes(term) ||
         item.descripcion.toLowerCase().includes(term) ||
         item.proveedor.toLowerCase().includes(term) ||
@@ -252,7 +277,7 @@ export default function SkuDetail() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">Detalle por Código Modelo</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Detalle por SKU</h2>
         <p className="text-sm text-muted-foreground mt-1">
           Vista granular por artículo. <span className="text-primary font-medium">Hacé click en una fila para ver su evolución temporal.</span>
         </p>
@@ -262,7 +287,7 @@ export default function SkuDetail() {
         <div className="flex items-center gap-2 text-sm text-primary bg-primary/5 border border-primary/20 rounded-lg px-4 py-2.5">
           <span className="font-semibold">Marca:</span>
           <span>{filters.marca}</span>
-          <span className="text-muted-foreground ml-1">— mostrando {tableData.length} códigos modelo</span>
+          <span className="text-muted-foreground ml-1">— mostrando {tableData.length} SKUs</span>
         </div>
       )}
 
@@ -285,7 +310,7 @@ export default function SkuDetail() {
           <Table>
             <TableHeader className="bg-muted/30">
               <TableRow>
-                <SortHeader label="Cód. Modelo" sortKey="codModelo" />
+                <SortHeader label="SKU" sortKey="codModeloBase" />
                 <SortHeader label="Descripción" sortKey="descripcion" />
                 <SortHeader label="Proveedor" sortKey="proveedor" />
                 <SortHeader label="Marca" sortKey="marcaNormalizada" />
@@ -303,7 +328,7 @@ export default function SkuDetail() {
                   className="hover:bg-primary/5 cursor-pointer transition-colors group"
                   onClick={() => setSelectedSku(row)}
                 >
-                  <TableCell className="font-mono text-xs text-muted-foreground">{row.codModelo}</TableCell>
+                  <TableCell className="font-mono text-xs font-semibold text-foreground">{row.codModeloBase}</TableCell>
                   <TableCell>
                     <span className="text-sm font-medium truncate max-w-[180px] block" title={row.descripcion}>{row.descripcion}</span>
                   </TableCell>

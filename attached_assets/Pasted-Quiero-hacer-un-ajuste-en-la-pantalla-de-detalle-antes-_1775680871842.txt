@@ -1,0 +1,84 @@
+Quiero hacer un ajuste en la pantalla de detalle antes de seguir agregando nuevas funcionalidades.
+
+## 1) Cambio de título
+
+Actualmente la vista dice:
+“Detalle por Código Modelo”
+
+Quiero que el título pase a ser:
+👉 **“Detalle por SKU”**
+
+(Aunque internamente usemos cod_modelo como lógica, de cara al usuario queremos mantener “SKU” como concepto visible).
+
+## 2) Cambio de identificador principal
+
+Hoy en la primera columna se muestra algo así:
+`ALCA66.SC.ST`
+
+Ese no es el identificador correcto para análisis.
+
+Quiero que en la primera columna se muestre:
+👉 el **código modelo base**, es decir:
+
+* solo lo que está antes del primer punto
+* ejemplo:
+
+  * `ALCA66.SC.ST` → `ALCA66`
+  * `CHIA27.SECO.4.ST` → `CHIA27`
+
+## 3) Normalización del código modelo
+
+Necesito que esto no sea solo visual, sino que quede bien modelado:
+
+Crear o usar un campo consistente:
+
+* `cod_modelo_base`
+
+Regla:
+
+* tomar el valor original del SKU
+* hacer split por `"."`
+* quedarse con la primera parte
+* trim
+* uppercase opcional
+
+Ejemplo:
+
+```js
+function getCodModeloBase(sku) {
+  if (!sku) return '';
+  return sku.split('.')[0].trim();
+}
+```
+
+## 4) Uso del campo correcto
+
+Quiero que:
+
+* la primera columna muestre `cod_modelo_base`
+* los agrupamientos y cálculos de esta vista usen `cod_modelo_base`
+* el filtro de búsqueda también funcione contra este campo
+* cualquier drill-down posterior use este identificador como clave
+
+## 5) No romper lo existente
+
+* mantener el resto de columnas igual
+* no romper filtros actuales
+* no cambiar la lógica de métricas (fill rate, unidades, etc.)
+* solo corregir el identificador principal
+
+## 6) Validación
+
+Antes de cerrar, verificá:
+
+* que no haya duplicaciones raras por el cambio de clave
+* que los totales de unidades y fill rate no cambien (solo cambia el label)
+* que el search funcione correctamente con el nuevo código
+
+## Entregable
+
+Decime:
+
+* en qué parte del código hiciste la transformación
+* si el campo ya existía o lo creaste
+* dónde se reemplazó el uso del SKU viejo por este nuevo código base
