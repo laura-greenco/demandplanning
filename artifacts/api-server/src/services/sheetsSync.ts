@@ -1,4 +1,5 @@
-import { db, dashSemanalProveedorTable, dashMarcaConservaTable, dashSkuTable, dashOcDetalleTable } from "@workspace/db";
+import { db, dashSemanalProveedorTable, dashMarcaConservaTable, dashSkuTable, dashOcDetalleTable, dashOcCabeceraTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import { DATA_SOURCES } from "../config/dataSources";
 
 // ---------------------------------------------------------------------------
@@ -256,79 +257,201 @@ function toFloat(val: string | undefined): number {
   return isNaN(n) ? 0 : n;
 }
 
-export async function syncOcDetalle(): Promise<{ inserted: number; skipped: boolean }> {
-  const url = DATA_SOURCES.ocDetalle;
+// ---------------------------------------------------------------------------
+// OC number normalizer
+// Handles: leading zeros, internal whitespace, case differences, numeric types.
+// Example: "  00123  " → "123", "OC-00456" → "OC-456", "oc 789" → "OC789"
+// ---------------------------------------------------------------------------
+
+export function normalizeOcNumber(v: unknown): string {
+  const s = String(v ?? "").trim().replace(/\s+/g, "");
+  if (!s) return "";
+  // Purely numeric → strip leading zeros
+  if (/^\d+$/.test(s)) return s.replace(/^0+/, "") || "0";
+  // Alphanumeric prefix + numeric suffix (e.g. "OC-00123") → normalize suffix
+  const match = s.match(/^([A-Za-z][A-Za-z0-9-]*)(\d+)$/);
+  if (match) return match[1].toUpperCase() + (match[2].replace(/^0+/, "") || "0");
+  // Fallback: uppercase only
+  return s.toUpperCase();
+}
+
+// ---------------------------------------------------------------------------
+// syncOcCabecera — sync header table from OC_CABECERA_CSV_URL
+// Expected CSV columns (flexible aliases):
+//   numero_oc / nro_oc / oc / n_oc
+//   fecha_oc  / fecha
+//   proveedor
+//   total / total_oc / monto_total / monto_oc
+// ---------------------------------------------------------------------------
+
+export async function syncOcCabecera(): Promise<{ inserted: number; skipped: boolean }> {
+  const url = DATA_SOURCES.ocCabecera;
   if (!url) return { inserted: 0, skipped: true };
 
   const text = await fetchCsv(url);
   const rows = parseCsv(text);
 
   const records = rows
-    .filter((r) => r.proveedor && (r.fecha_oc || r.fechaOc || r.fecha))
+    .filter((r) => r.numero_oc ?? r.nro_oc ?? r.oc ?? r.n_oc)
     .map((r) => {
-      const rawFecha = r.fecha_oc ?? r.fechaOc ?? r.fecha ?? "";
+      const ocRaw = String(r.numero_oc ?? r.nro_oc ?? r.oc ?? r.n_oc ?? "").trim();
+      const oc = normalizeOcNumber(ocRaw);
+      const rawFecha = r.fecha_oc ?? r.fecha ?? "";
       const fechaOc = parseDate(rawFecha);
       const semanaOc = dateToSemanaOc(fechaOc);
-      const { mesOc, anioOc } = semanaToMesAnio(semanaOc) || { mesOc: fechaOc.slice(0, 7), anioOc: fechaOc.slice(0, 4) };
-      const marca = clean(r.marca ?? r.marca_normalizada ?? "");
-      const conservacion = clean(r.conservacion ?? "");
-      const cantidadPedida = toInt(r.cantidad_pedida ?? r.cantidadPedida ?? "");
-      const precioUnitario = toFloat(r.precio_unitario ?? r.precioUnitario ?? "");
-      const montoPedidoRaw = toFloat(r.monto_pedido ?? r.montoPedido ?? "");
-      const montoPedido = montoPedidoRaw > 0 ? montoPedidoRaw : cantidadPedida * precioUnitario;
+      const { mesOc, anioOc } = semanaToMesAnio(semanaOc) || {
+        mesOc: fechaOc.slice(0, 7), anioOc: fechaOc.slice(0, 4),
+      };
+      const totalCabecera = toFloat(r.total ?? r.total_oc ?? r.monto_total ?? r.monto_oc ?? "");
+      return {
+        oc,
+        ocRaw,
+        fechaOc,
+        semanaOc,
+        mesOc,
+        anioOc,
+        proveedor: clean(r.proveedor ?? ""),
+        totalCabecera,
+        lineasMatcheadas: 0,
+        estadoMatch: "sin_detalle",
+      };
+    })
+    .filter((r) => r.oc);
 
-      const codModelo = clean(r.cod_modelo ?? r.codModelo ?? r.sku ?? "");
+  if (records.length === 0) return { inserted: 0, skipped: false };
+
+  await db.delete(dashOcCabeceraTable);
+  const BATCH = 200;
+  for (let i = 0; i < records.length; i += BATCH) {
+    await db.insert(dashOcCabeceraTable).values(records.slice(i, i + BATCH));
+  }
+  return { inserted: records.length, skipped: false };
+}
+
+// ---------------------------------------------------------------------------
+// syncOcRecepciones — sync detail table from OC_RECEPCIONES_CSV_URL
+// Joins with cabecera on normalized OC number.
+// Expected CSV columns (flexible aliases):
+//   numero_oc / nro_oc / oc / n_oc
+//   cod_modelo / codModelo / sku / codigo
+//   descripcion
+//   cantidad_pedida / cantidadPedida / cantidad
+//   cantidad_recibida / cantidadRecibida / recibido
+//   precio_unitario / precioUnitario / precio
+//   marca, conservacion
+// ---------------------------------------------------------------------------
+
+export async function syncOcRecepciones(): Promise<{ inserted: number; skipped: boolean; matchStats: { matched: number; sinCabecera: number } }> {
+  const url = DATA_SOURCES.ocRecepciones;
+  if (!url) return { inserted: 0, skipped: true, matchStats: { matched: 0, sinCabecera: 0 } };
+
+  const text = await fetchCsv(url);
+  const rows = parseCsv(text);
+
+  // Load current cabecera to do in-memory join
+  const cabeceraRows = await db.select().from(dashOcCabeceraTable);
+  const cabeceraMap = new Map(cabeceraRows.map((c) => [c.oc ?? "", c]));
+
+  // Track how many lines match each cabecera OC
+  const matchCount = new Map<string, number>();
+
+  const records = rows
+    .filter((r) => r.numero_oc ?? r.nro_oc ?? r.oc ?? r.n_oc ?? r.cod_modelo ?? r.codModelo ?? r.sku)
+    .map((r) => {
+      const ocRaw = String(r.numero_oc ?? r.nro_oc ?? r.oc ?? r.n_oc ?? "").trim();
+      const oc = normalizeOcNumber(ocRaw);
+      const cabecera = cabeceraMap.get(oc);
+      const estadoMatch = cabecera ? "matched" : "sin_cabecera";
+
+      if (cabecera) matchCount.set(oc, (matchCount.get(oc) ?? 0) + 1);
+
+      // Inherit date/proveedor from cabecera when available; fall back to reception columns
+      const fechaOc = cabecera?.fechaOc ?? parseDate(r.fecha_oc ?? r.fecha ?? "");
+      const semanaOc = cabecera?.semanaOc ?? dateToSemanaOc(fechaOc);
+      const { mesOc, anioOc } = semanaToMesAnio(semanaOc) || {
+        mesOc: fechaOc.slice(0, 7), anioOc: fechaOc.slice(0, 4),
+      };
+      const proveedor = cabecera?.proveedor
+        || clean(r.proveedor ?? "");
+
+      const marca = clean(r.marca ?? "");
+      const conservacion = clean(r.conservacion ?? "");
+      const codModelo = clean(r.cod_modelo ?? r.codModelo ?? r.sku ?? r.codigo ?? "");
       const codModeloBase = codModelo.split(".")[0] || codModelo;
+      const cantidadPedida = toInt(r.cantidad_pedida ?? r.cantidadPedida ?? r.cantidad ?? "");
+      const cantidadRecibida = r.cantidad_recibida ?? r.cantidadRecibida ?? r.recibido
+        ? toInt(r.cantidad_recibida ?? r.cantidadRecibida ?? r.recibido ?? "") : null;
+      const precioUnitario = toFloat(r.precio_unitario ?? r.precioUnitario ?? r.precio ?? "");
+      const montoEstimadoDetalle = cantidadPedida * precioUnitario;
 
       return {
         fechaOc,
         semanaOc,
         mesOc,
         anioOc,
-        proveedor: clean(r.proveedor),
+        oc,
+        ocRaw,
+        proveedor,
         marcaNormalizada: normalizarEtiqueta(marca),
         conservacionNormalizada: normalizarEtiqueta(conservacion),
-        oc: clean(r.oc ?? r.numero_oc ?? r.nro_oc ?? ""),
+        descripcion: clean(r.descripcion ?? ""),
         codModelo,
         codModeloBase,
-        descripcion: clean(r.descripcion ?? ""),
         cantidadPedida,
+        cantidadRecibida,
         precioUnitario,
-        montoPedido,
+        montoEstimadoDetalle,
+        montoOcCabecera: cabecera?.totalCabecera ?? null,
+        estadoMatch,
       };
     });
 
-  if (records.length === 0) return { inserted: 0, skipped: false };
+  const matched = records.filter((r) => r.estadoMatch === "matched").length;
+  const sinCabecera = records.filter((r) => r.estadoMatch === "sin_cabecera").length;
+
+  if (records.length === 0) return { inserted: 0, skipped: false, matchStats: { matched, sinCabecera } };
 
   await db.delete(dashOcDetalleTable);
-
   const BATCH = 200;
   for (let i = 0; i < records.length; i += BATCH) {
     await db.insert(dashOcDetalleTable).values(records.slice(i, i + BATCH));
   }
 
-  return { inserted: records.length, skipped: false };
+  // Update lineasMatcheadas + estadoMatch in cabecera
+  for (const [oc, count] of matchCount.entries()) {
+    await db
+      .update(dashOcCabeceraTable)
+      .set({ lineasMatcheadas: count, estadoMatch: "matched" })
+      .where(eq(dashOcCabeceraTable.oc, oc));
+  }
+
+  return { inserted: records.length, skipped: false, matchStats: { matched, sinCabecera } };
 }
 
 export async function syncAll(): Promise<{
   semanalProveedor: { inserted: number };
   marcaConserva: { inserted: number };
   sku: { inserted: number };
-  ocDetalle: { inserted: number; skipped: boolean };
+  ocCabecera: { inserted: number; skipped: boolean };
+  ocRecepciones: { inserted: number; skipped: boolean; matchStats: { matched: number; sinCabecera: number } };
   syncedAt: string;
 }> {
-  const [semanalProveedor, marcaConserva, sku, ocDetalle] = await Promise.all([
+  const [semanalProveedor, marcaConserva, sku] = await Promise.all([
     syncSemanalProveedor(),
     syncMarcaConserva(),
     syncSku(),
-    syncOcDetalle(),
   ]);
+
+  // OC sync is sequential: cabecera first, then recepciones (which joins against cabecera)
+  const ocCabecera = await syncOcCabecera();
+  const ocRecepciones = await syncOcRecepciones();
 
   return {
     semanalProveedor,
     marcaConserva,
     sku,
-    ocDetalle,
+    ocCabecera,
+    ocRecepciones,
     syncedAt: new Date().toISOString(),
   };
 }

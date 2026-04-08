@@ -1,0 +1,191 @@
+Ya validé la estructura general del módulo de Seguimiento de OCs. Ahora quiero ajustar la lógica de negocio con datos reales.
+
+## Objetivo
+
+Quiero que el módulo de Seguimiento de OCs tome como **fuente principal** la **cabecera de OC** del Google Sheet de Fill Rate, y luego haga la apertura por SKU / código modelo usando el listado de recepciones.
+
+## Regla principal de modelado
+
+### 1) Fuente principal: cabecera de OC
+
+La primera referencia para el módulo debe ser la hoja / fuente de **cabecera de OC**.
+
+De ahí quiero tomar al menos:
+
+* número de OC
+* fecha_oc
+* proveedor
+* estado si existe
+* **monto total** de la OC, usando el campo **`total`**
+* cualquier otro dato de cabecera útil
+
+### 2) Apertura por detalle usando recepciones
+
+Luego quiero que esa cabecera matchee con el **listado de recepciones** a través de:
+
+* **número de OC**
+
+Ese match tiene que permitir abrir cada OC en sus líneas de detalle:
+
+* SKU / código
+* descripción
+* cantidad pedida
+* cantidad recibida si aplica
+* precio unitario si existe
+* código modelo base
+
+## Definición de métricas
+
+### Monto pedido
+
+Quiero manejar dos métricas distintas y visibles:
+
+#### A. Monto cabecera OC
+
+Tomar directamente de cabecera de OC:
+
+* `monto_oc_cabecera = total`
+
+Esta debe ser la referencia principal a nivel OC.
+
+#### B. Monto estimado por detalle
+
+Para el detalle por SKU / código modelo, calcular:
+
+* `monto_estimado_detalle = cantidad_pedida * precio_unitario`
+
+Sé que puede no cerrar exactamente contra el total de cabecera, pero igual quiero probarlo así por ahora.
+
+## Importante
+
+Quiero que el sistema soporte ambas cosas sin mezclar definiciones:
+
+### A nivel OC
+
+usar prioritariamente:
+
+* `total` de cabecera
+
+### A nivel detalle / SKU / código modelo
+
+usar:
+
+* `cantidad_pedida * precio_unitario`
+
+## Regla de matching
+
+El match entre cabecera y recepciones debe hacerse por:
+
+* `numero_oc`
+
+Quiero que revises:
+
+* si los formatos del número de OC vienen distintos entre fuentes
+* si hay espacios, ceros, texto o tipos numéricos inconsistentes
+* y que normalices eso antes de matchear
+
+Crear una utilidad robusta tipo:
+
+* `normalizeOcNumber(value)`
+
+## Qué quiero ver en el modelo
+
+Quiero que el dataset final de seguimiento de OCs tenga estas capas:
+
+### Capa cabecera
+
+Una fila por OC con:
+
+* oc
+* fecha_oc
+* proveedor
+* monto_total_cabecera
+* cantidad de líneas matcheadas
+* estado_match
+
+### Capa detalle
+
+Una fila por línea matcheada desde recepciones con:
+
+* oc
+* fecha_oc
+* proveedor
+* sku o código original
+* cod_modelo_base
+* descripción
+* cantidad_pedida
+* precio_unitario
+* monto_estimado_detalle
+* cantidad_recibida si está disponible
+
+## Qué hacer con el código
+
+Para el detalle, quiero seguir usando como clave visible:
+
+* `cod_modelo_base`
+
+Regla:
+
+* tomar lo que está antes del primer punto
+* ejemplo:
+
+  * `ALCA66.SC.ST` → `ALCA66`
+
+## Qué hacer si no matchea
+
+Quiero que registres claramente estos casos:
+
+* OCs de cabecera sin detalle en recepciones
+* líneas de recepciones con OC no encontrada en cabecera
+* diferencias fuertes entre total cabecera y suma estimada del detalle
+
+## Validación que quiero
+
+Antes de cerrar, necesito que me muestres claramente:
+
+### 1) Cómo quedó la definición de monto
+
+* qué usa la tarjeta a nivel OC
+* qué usa la tabla a nivel detalle
+
+### 2) Cómo resolviste el match
+
+* qué campo usaste
+* qué normalización hiciste
+
+### 3) Qué diferencias encontraste
+
+* cantidad de OCs sin match
+* cantidad de líneas sin cabecera
+* si querés, una métrica de diferencia entre:
+
+  * total cabecera
+  * suma detalle estimada
+
+## Qué quiero que hagas ahora
+
+### Paso 1
+
+Ajustá el modelo del módulo de Seguimiento de OCs para que la cabecera de OC sea la referencia principal.
+
+### Paso 2
+
+Hacé el match contra recepciones por número de OC.
+
+### Paso 3
+
+Usá `total` como monto principal de cabecera y `cantidad_pedida * precio_unitario` como monto estimado de detalle.
+
+### Paso 4
+
+Mostrame:
+
+* qué archivos tocaste
+* cómo quedó la lógica
+* qué supuestos tuviste que hacer
+* qué casos quedaron inconsistentes o pendientes
+
+## Restricción
+
+No quiero romper la UI ya armada.
+Priorizá ajustar el modelo y las definiciones del backend / capa de datos.
