@@ -1,0 +1,120 @@
+Muy buenos cambios. Quiero hacer una segunda iteración sobre lo que ya implementaste, sin romper la lógica actual.
+
+## 1) Arreglar filtro de marca
+
+El filtro de marca no está funcionando correctamente.
+
+Quiero que revises:
+
+* cómo se construyen las opciones del filtro de marca
+* qué campo usa realmente el filtro al aplicar el dataset
+* si está filtrando por `marca` vieja en vez de `marca_normalizada`
+* si hay inconsistencias de espacios, mayúsculas o valores nulos
+
+Necesito que:
+
+* el filtro use siempre `marca_normalizada`
+* las opciones del dropdown salgan de `marca_normalizada`
+* las tablas, tarjetas y gráficos respondan correctamente al seleccionar una marca
+* si elijo una marca, también se actualice correctamente el detalle por código modelo
+
+## 2) Mostrar referencia de fechas por semana
+
+Cuando el usuario elige visualización por semana, quiero que se vea claramente qué fechas incluye cada semana.
+
+Ejemplos de cómo puede mostrarse:
+
+* `2026-W12 (17/03 al 23/03)`
+  o
+* tooltip / label secundario con rango de fechas de esa semana
+
+Aplicar esto en:
+
+* selector o etiquetas de semanas, si corresponde
+* eje X del gráfico semanal, o al menos en tooltip
+* encabezado del período seleccionado cuando la vista es semanal
+
+Necesito una utilidad robusta que, dado un `year-week`, calcule:
+
+* fecha inicio de semana
+* fecha fin de semana
+
+Idealmente con semana ISO para que sea consistente con el dataset actual.
+
+## 3) Evolución cuando selecciono un código modelo puntual
+
+Hoy mejoró mucho el análisis por marca, pero me falta poder analizar la evolución temporal de un código modelo puntual.
+
+Quiero agregar soporte para:
+
+* seleccionar un `cod_modelo`
+* ver su evolución de fill rate en el tiempo
+* ver sus unidades pedidas y recibidas por período
+* mantener filtros de proveedor / marca / conservación / rango actuales
+
+Esto puede resolverse de dos maneras, elegí la más prolija con el menor cambio posible:
+
+### Opción A
+
+Agregar un filtro global adicional:
+
+* `cod_modelo`
+
+### Opción B
+
+Permitir click en una fila de “Detalle SKU” para abrir una vista o panel con:
+
+* cod_modelo
+* descripción
+* proveedor
+* evolución temporal del fill rate
+* unidades pedidas
+* unidades recibidas
+* pendiente si aplica
+
+Mi preferencia:
+
+* mantener el detalle actual por código modelo
+* y además poder hacer click en un código modelo para ver su evolución temporal en un gráfico
+
+## 4) Mejor drill-down desde marca hacia códigos modelo
+
+Quiero mejorar el flujo de análisis así:
+
+1. Elijo una marca en el filtro de cabecera
+2. Veo el fill rate de esa marca
+3. Bajo al detalle por código modelo
+4. Entiendo cuáles códigos modelo explican el mal fill rate de esa marca
+5. Puedo hacer click en un código modelo y ver su evolución temporal
+
+O sea: la marca debe funcionar como nivel de análisis y el código modelo como nivel explicativo.
+
+## 5) Qué quiero que implementes ahora
+
+Hacelo en este orden:
+
+### Paso 1
+
+Arreglar filtro de marca usando `marca_normalizada`
+
+### Paso 2
+
+Agregar rango de fechas visible para semanas
+
+### Paso 3
+
+Agregar evolución temporal para un `cod_modelo` puntual
+
+### Paso 4
+
+Asegurar que el drill-down marca → códigos modelo → evolución temporal funcione bien
+
+## 6) Qué necesito que me devuelvas
+
+Antes de terminar, decime claramente:
+
+* qué archivos tocaste
+* qué bug causaba que el filtro de marca no funcionara
+* cómo resolviste el cálculo del rango de fechas por semana
+* cómo implementaste la evolución temporal del código modelo
+* qué interacción quedó disponible para analizar una marca y sus códigos modelo
