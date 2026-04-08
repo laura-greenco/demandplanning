@@ -5,6 +5,9 @@ export const DATA_SOURCES = {
     "https://docs.google.com/spreadsheets/d/e/2PACX-1vSrisseTukDexFLg-wYyhgjJU13BOmiU5eQEpi1ZCIQs1rPNp35HUECSTgxcSTBVlsbmXC7wN6BNvc5/pub?gid=982792890&single=true&output=csv",
   sku:
     "https://docs.google.com/spreadsheets/d/e/2PACX-1vSrisseTukDexFLg-wYyhgjJU13BOmiU5eQEpi1ZCIQs1rPNp35HUECSTgxcSTBVlsbmXC7wN6BNvc5/pub?gid=862488656&single=true&output=csv",
-  ocCabecera: process.env.OC_CABECERA_CSV_URL ?? "",
+  // Consolidated OC tracking sheet (single source from Apps Script)
+  ocSeguimiento: process.env.OC_SEGUIMIENTO_CSV_URL ?? "",
+  // Legacy two-source URLs (kept for backward compat, ignored if ocSeguimiento is set)
+  ocCabecera:    process.env.OC_CABECERA_CSV_URL    ?? "",
   ocRecepciones: process.env.OC_RECEPCIONES_CSV_URL ?? "",
 } as const;

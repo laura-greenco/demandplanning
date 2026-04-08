@@ -428,30 +428,172 @@ export async function syncOcRecepciones(): Promise<{ inserted: number; skipped: 
   return { inserted: records.length, skipped: false, matchStats: { matched, sinCabecera } };
 }
 
+// ---------------------------------------------------------------------------
+// syncOcSeguimiento — consolidated single-source sync from fact_seguimiento_oc
+// Pre-joined by Apps Script. Columns are already computed.
+// Expected columns:
+//   fecha_oc, semana_oc, anio_oc, mes_oc, proveedor, marca_normalizada,
+//   conservacion, oc, cod_modelo, descripcion, cantidad_pedida, precio_unitario,
+//   monto_estimado_detalle, monto_total_cabecera, cantidad_recibida,
+//   estado_match, gap_monto, flag_diferencia_monto
+// ---------------------------------------------------------------------------
+
+export async function syncOcSeguimiento(): Promise<{ inserted: number; skipped: boolean }> {
+  const url = DATA_SOURCES.ocSeguimiento;
+  if (!url) return { inserted: 0, skipped: true };
+
+  const rawText = await fetchCsv(url);
+  const rows = parseCsv(rawText);
+
+  if (rows.length === 0) return { inserted: 0, skipped: false };
+
+  // ---------------------------------------------------------------------------
+  // Build detalle records — columns come pre-computed from Apps Script
+  // ---------------------------------------------------------------------------
+
+  const detalleRecords = rows
+    .filter((r) => r.oc || r.cod_modelo || r.proveedor)
+    .map((r) => {
+      const codModelo     = clean(r.cod_modelo     ?? "");
+      const codModeloBase = codModelo.split(".")[0] || codModelo;
+
+      // Dates come pre-computed; fall back to derivation if blank
+      const fechaOcRaw  = r.fecha_oc  ?? r.fecha ?? "";
+      const fechaOc     = fechaOcRaw.match(/^\d{4}-\d{2}-\d{2}$/) ? fechaOcRaw : parseDate(fechaOcRaw);
+      const semanaOc    = r.semana_oc && r.semana_oc.trim() ? r.semana_oc.trim()  : dateToSemanaOc(fechaOc);
+      const mesOc       = r.mes_oc    && r.mes_oc.trim()    ? r.mes_oc.trim()     : fechaOc.slice(0, 7);
+      const anioOc      = r.anio_oc   && r.anio_oc.trim()   ? r.anio_oc.trim()    : fechaOc.slice(0, 4);
+
+      // marca_normalizada comes from Apps Script — no second normalization
+      const marcaNormalizada         = clean(r.marca_normalizada ?? r.marca ?? "");
+      const conservacionNormalizada  = clean(r.conservacion      ?? "");
+
+      const cantidadPedida       = toInt(r.cantidad_pedida           ?? "");
+      const cantidadRecibida     = r.cantidad_recibida && r.cantidad_recibida.trim()
+                                    ? toInt(r.cantidad_recibida)
+                                    : null;
+      const precioUnitario       = toFloat(r.precio_unitario         ?? "");
+
+      // Use pre-computed values from Apps Script; derive only as fallback
+      const montoEstimadoDetalle = r.monto_estimado_detalle && r.monto_estimado_detalle.trim()
+                                    ? toFloat(r.monto_estimado_detalle)
+                                    : cantidadPedida * precioUnitario;
+      const montoOcCabecera      = r.monto_total_cabecera && r.monto_total_cabecera.trim()
+                                    ? toFloat(r.monto_total_cabecera)
+                                    : null;
+
+      const estadoMatch = clean(r.estado_match ?? "matched");
+      const oc          = normalizeOcNumber(r.oc ?? "");
+      const ocRaw       = clean(r.oc ?? "");
+
+      return {
+        fechaOc,
+        semanaOc,
+        mesOc,
+        anioOc,
+        oc,
+        ocRaw,
+        proveedor:             clean(r.proveedor ?? ""),
+        marcaNormalizada,
+        conservacionNormalizada,
+        descripcion:           clean(r.descripcion ?? ""),
+        codModelo,
+        codModeloBase,
+        cantidadPedida,
+        cantidadRecibida,
+        precioUnitario,
+        montoEstimadoDetalle,
+        montoOcCabecera,
+        estadoMatch,
+      };
+    });
+
+  // ---------------------------------------------------------------------------
+  // Derive cabecera records — one row per distinct normalized OC
+  // ---------------------------------------------------------------------------
+
+  const cabeceraMap = new Map<string, {
+    oc: string; ocRaw: string; fechaOc: string; semanaOc: string;
+    mesOc: string; anioOc: string; proveedor: string;
+    totalCabecera: number; lineas: number; estadoMatch: string;
+  }>();
+
+  for (const r of detalleRecords) {
+    if (!r.oc) continue;
+    if (!cabeceraMap.has(r.oc)) {
+      cabeceraMap.set(r.oc, {
+        oc: r.oc,
+        ocRaw: r.ocRaw,
+        fechaOc: r.fechaOc,
+        semanaOc: r.semanaOc,
+        mesOc: r.mesOc,
+        anioOc: r.anioOc,
+        proveedor: r.proveedor,
+        totalCabecera: r.montoOcCabecera ?? 0,
+        lineas: 0,
+        estadoMatch: r.estadoMatch === "matched" ? "matched" : "sin_detalle",
+      });
+    }
+    cabeceraMap.get(r.oc)!.lineas += 1;
+  }
+
+  const cabeceraRecords = [...cabeceraMap.values()].map((c) => ({
+    oc: c.oc,
+    ocRaw: c.ocRaw,
+    fechaOc: c.fechaOc,
+    semanaOc: c.semanaOc,
+    mesOc: c.mesOc,
+    anioOc: c.anioOc,
+    proveedor: c.proveedor,
+    totalCabecera: c.totalCabecera,
+    lineasMatcheadas: c.lineas,
+    estadoMatch: c.estadoMatch,
+  }));
+
+  // ---------------------------------------------------------------------------
+  // Persist: clear and re-insert both tables
+  // ---------------------------------------------------------------------------
+
+  await Promise.all([
+    db.delete(dashOcDetalleTable),
+    db.delete(dashOcCabeceraTable),
+  ]);
+
+  const BATCH = 200;
+
+  for (let i = 0; i < detalleRecords.length; i += BATCH) {
+    await db.insert(dashOcDetalleTable).values(detalleRecords.slice(i, i + BATCH));
+  }
+  for (let i = 0; i < cabeceraRecords.length; i += BATCH) {
+    await db.insert(dashOcCabeceraTable).values(cabeceraRecords.slice(i, i + BATCH));
+  }
+
+  return { inserted: detalleRecords.length, skipped: false };
+}
+
 export async function syncAll(): Promise<{
   semanalProveedor: { inserted: number };
   marcaConserva: { inserted: number };
   sku: { inserted: number };
-  ocCabecera: { inserted: number; skipped: boolean };
-  ocRecepciones: { inserted: number; skipped: boolean; matchStats: { matched: number; sinCabecera: number } };
+  ocSeguimiento: { inserted: number; skipped: boolean };
   syncedAt: string;
 }> {
-  const [semanalProveedor, marcaConserva, sku] = await Promise.all([
+  const [semanalProveedor, marcaConserva, sku, ocSeguimiento] = await Promise.all([
     syncSemanalProveedor(),
     syncMarcaConserva(),
     syncSku(),
+    // Consolidated source takes priority; falls back to two-source if not configured
+    DATA_SOURCES.ocSeguimiento ? syncOcSeguimiento() : syncOcCabecera().then(async () => {
+      const r = await syncOcRecepciones();
+      return { inserted: r.inserted, skipped: r.skipped };
+    }),
   ]);
-
-  // OC sync is sequential: cabecera first, then recepciones (which joins against cabecera)
-  const ocCabecera = await syncOcCabecera();
-  const ocRecepciones = await syncOcRecepciones();
 
   return {
     semanalProveedor,
     marcaConserva,
     sku,
-    ocCabecera,
-    ocRecepciones,
+    ocSeguimiento,
     syncedAt: new Date().toISOString(),
   };
 }
