@@ -1,0 +1,103 @@
+Muy bien, la estructura del módulo de Seguimiento de OCs quedó bien.
+
+Antes de seguir, quiero validar que las definiciones de negocio estén correctas para no construir arriba de métricas mal calculadas.
+
+## Necesito que me confirmes exactamente estas definiciones
+
+### 1) Fecha base del módulo
+
+Confirmame qué campo estás usando como fecha del seguimiento de OCs.
+
+Para este módulo, la fecha correcta debería ser:
+
+* `fecha_oc` / fecha de emisión de la OC
+
+Quiero asegurarme de que NO estés usando fecha de recepción ni otra fecha operativa.
+
+### 2) Definición de Unidades Pedidas
+
+Confirmame qué campo suma esta métrica.
+
+La definición esperada es:
+
+* `SUM(cantidad_pedida)`
+
+### 3) Definición de Monto Pedido
+
+Confirmame exactamente cómo lo calculaste.
+
+La definición esperada es:
+
+* `monto_pedido = cantidad_pedida * precio_unitario`
+* y luego `SUM(monto_pedido)`
+
+Además decime:
+
+* qué campo usa como `precio_unitario`
+* qué pasa si el precio viene vacío o nulo
+* si hiciste alguna limpieza de formato numérico
+
+### 4) Marca
+
+Confirmame si en este módulo usás:
+
+* `marca_normalizada`
+
+y no la marca cruda del ERP.
+
+Si no lo hiciste, corregilo para que:
+
+* filtros
+* agrupaciones
+* tabla
+  usen siempre `marca_normalizada`.
+
+### 5) Código modelo
+
+Confirmame si el agrupamiento por “Código Modelo” usa:
+
+* `cod_modelo_base` (ej. `ALCA01`)
+  y no el SKU largo tipo `ALCA01.SC.ST`
+
+Si no lo hiciste, corregilo para que el módulo use el código base consistente.
+
+### 6) Comparación de períodos
+
+Explicame exactamente cómo construiste el período comparativo en cada caso:
+
+* day → contra qué compara
+* week → contra qué compara
+* month → contra qué compara
+* year → contra qué compara
+* rango personalizado → cómo resolviste el período anterior equivalente
+
+Quiero asegurarme de que sea consistente y no ambiguo.
+
+### 7) Fila de totales de la tabla
+
+Confirmame si la fila de totales:
+
+* resume lo visible después de filtros
+  o
+* resume el total general del dataset
+
+Quiero que sea sobre lo visible/filtrado.
+
+## Qué quiero que hagas ahora
+
+### Paso 1
+
+Revisá esas definiciones en el módulo actual.
+
+### Paso 2
+
+Si encontrás desvíos, corregilos.
+
+### Paso 3
+
+Devolveme una respuesta breve y clara con:
+
+* definición exacta de cada KPI
+* campos usados
+* archivos tocados si corregiste algo
+* cualquier supuesto que hayas tenido que hacer

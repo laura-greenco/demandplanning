@@ -73,7 +73,7 @@ function aggregateRows(rows: OcRow[]) {
     montoPedido: rows.reduce((s, r) => s + (r.montoPedido ?? 0), 0),
     proveedores: new Set(rows.map((r) => r.proveedor).filter(Boolean)),
     ocs: new Set(rows.map((r) => r.oc).filter(Boolean)),
-    codModelos: new Set(rows.map((r) => r.codModelo).filter(Boolean)),
+    codModelos: new Set(rows.map((r) => r.codModeloBase ?? r.codModelo).filter(Boolean)),
   };
 }
 
@@ -87,7 +87,7 @@ function periodKey(row: OcRow, granularity: string): string {
 function dimensionKey(row: OcRow, groupBy: string): string {
   if (groupBy === "marca") return row.marcaNormalizada ?? "";
   if (groupBy === "oc") return row.oc ?? "";
-  if (groupBy === "cod_modelo") return row.codModelo ?? "";
+  if (groupBy === "cod_modelo") return row.codModeloBase ?? row.codModelo ?? "";
   return row.proveedor ?? "";
 }
 

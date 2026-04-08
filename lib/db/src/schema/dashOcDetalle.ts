@@ -11,6 +11,7 @@ export const dashOcDetalleTable = pgTable("dash_oc_detalle", {
   conservacionNormalizada: text("conservacion_normalizada"),
   oc: text("oc"),
   codModelo: text("cod_modelo"),
+  codModeloBase: text("cod_modelo_base"),
   descripcion: text("descripcion"),
   cantidadPedida: integer("cantidad_pedida").default(0),
   precioUnitario: doublePrecision("precio_unitario").default(0),

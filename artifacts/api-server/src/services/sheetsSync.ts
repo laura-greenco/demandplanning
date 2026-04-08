@@ -277,6 +277,9 @@ export async function syncOcDetalle(): Promise<{ inserted: number; skipped: bool
       const montoPedidoRaw = toFloat(r.monto_pedido ?? r.montoPedido ?? "");
       const montoPedido = montoPedidoRaw > 0 ? montoPedidoRaw : cantidadPedida * precioUnitario;
 
+      const codModelo = clean(r.cod_modelo ?? r.codModelo ?? r.sku ?? "");
+      const codModeloBase = codModelo.split(".")[0] || codModelo;
+
       return {
         fechaOc,
         semanaOc,
@@ -286,7 +289,8 @@ export async function syncOcDetalle(): Promise<{ inserted: number; skipped: bool
         marcaNormalizada: normalizarEtiqueta(marca),
         conservacionNormalizada: normalizarEtiqueta(conservacion),
         oc: clean(r.oc ?? r.numero_oc ?? r.nro_oc ?? ""),
-        codModelo: clean(r.cod_modelo ?? r.codModelo ?? r.sku ?? ""),
+        codModelo,
+        codModeloBase,
         descripcion: clean(r.descripcion ?? ""),
         cantidadPedida,
         precioUnitario,
