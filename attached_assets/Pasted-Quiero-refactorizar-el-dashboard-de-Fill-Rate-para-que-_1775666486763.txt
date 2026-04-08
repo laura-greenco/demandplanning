@@ -1,0 +1,261 @@
+Quiero refactorizar el dashboard de Fill Rate para que deje de ser una “foto” de una sola semana y pase a funcionar por **rango de períodos**, con comparaciones y drill-down.
+
+## Objetivo funcional
+
+Necesito que el dashboard calcule todas las métricas sobre el **período completo seleccionado** y no solo sobre una semana puntual.
+
+## Cambios de producto que quiero
+
+### 1) Filtros de período
+
+Reemplazar el filtro actual de una sola semana por un modelo más flexible:
+
+* `granularidad_visual`: `week | month | year`
+* `date_from`
+* `date_to`
+* `comparison_mode`: `none | previous_period | same_period_last_year`
+
+También quiero presets rápidos:
+
+* últimas 4 semanas
+* último mes cerrado
+* últimos 3 meses
+* YTD
+* año completo
+
+Mantener además los filtros ya existentes:
+
+* proveedor
+* marca
+* conservación
+
+## 2) Tarjetas del Resumen Ejecutivo
+
+### Tarjeta 1: Fill Rate Total
+
+Debe mostrar el fill rate del período seleccionado completo:
+
+`fill_rate_total = SUM(cantidad_recibida) / SUM(cantidad_pedida)`
+
+No quiero que sea una foto de una semana.
+
+Además debe mostrar comparación contra:
+
+* período anterior equivalente, o
+* mismo período del año anterior,
+  según `comparison_mode`.
+
+Mostrar:
+
+* valor principal
+* delta absoluto
+* delta %
+
+### Tarjeta 2: Unidades pedidas
+
+Debe mostrar:
+
+`SUM(cantidad_pedida)` del período completo seleccionado.
+
+Dejar preparada la arquitectura para en el futuro poder alternar entre:
+
+* unidades pedidas
+* toneladas pedidas
+
+Importante: en el maestro de producto tengo `kg por artículo`, así que quiero dejar prevista una columna tipo:
+
+* `kg_unitario`
+* `kg_pedidos = cantidad_pedida * kg_unitario`
+* `toneladas_pedidas = kg_pedidos / 1000`
+
+No hace falta cerrar toneladas hoy si complica, pero quiero que la estructura quede lista.
+
+### Tarjeta 3: actividad
+
+Quiero mostrar:
+
+* cantidad de **razones sociales** con OC en el período
+* cantidad de **códigos modelo** pedidos en el período
+
+Definiciones:
+
+* `proveedores_activos = COUNT DISTINCT proveedor`
+* `codigos_modelo_activos = COUNT DISTINCT cod_modelo`
+
+### Tarjeta 4: Proveedores críticos
+
+Definición:
+
+* proveedores con fill rate < 75% en el período seleccionado
+
+Idealmente dejar preparado para agregar en el futuro un mínimo de volumen para evitar ruido.
+
+Además:
+
+* si hago click en la tarjeta de proveedores críticos, quiero que navegue a la vista de detalle de proveedores críticos
+* persistiendo todos los filtros actuales
+
+## 3) Gráfico de evolución
+
+Hoy la gráfica de evolución está fija por semana. Quiero que pueda verse según la granularidad elegida:
+
+* por semana
+* por mes
+* por año
+
+La métrica siempre es:
+`SUM(cantidad_recibida) / SUM(cantidad_pedida)`
+
+Y quiero que la gráfica use el período seleccionado, agrupado según la granularidad visual.
+
+## 4) Normalización de marca
+
+En la pantalla de Marca y Conservación hoy la marca aparece duplicada con formato ERP tipo:
+
+`MARCA - MARCA`
+
+Quiero normalizarla para mostrar solo la parte antes del primer guion.
+
+Ejemplo:
+
+* `GREEN FOOD MAKERS - GREEN FOOD MAKERS` → `GREEN FOOD MAKERS`
+
+Crear un campo derivado tipo:
+
+* `marca_normalizada`
+
+Y usar siempre ese campo en filtros, tablas y agregados.
+
+## 5) Detalle SKU
+
+En la tercera pantalla ya no quiero usar el SKU viejo como llave principal.
+Quiero mostrar y agrupar por:
+
+* `cod_modelo`
+
+En la tabla de detalle quiero ver:
+
+* cod_modelo
+* descripción
+* proveedor
+* marca_normalizada
+* conservación
+* unidades pedidas
+* unidades recibidas
+* fill rate
+
+Si hace falta, el SKU viejo puede quedar oculto o secundario, pero no principal.
+
+## 6) Salir del concepto de “foto” y pasar a “comparación”
+
+Quiero que el dashboard soporte análisis comparativos entre períodos.
+
+Necesito que el backend quede preparado para:
+
+* período actual
+* período comparativo
+
+Tipos de comparación:
+
+1. `previous_period`
+2. `same_period_last_year`
+3. `none`
+
+Cada KPI debería poder devolver:
+
+* valor actual
+* valor comparativo
+* delta absoluto
+* delta %
+
+## 7) Drill-down / navegación
+
+Quiero navegación entre vistas con filtros persistidos.
+
+Casos:
+
+* click en tarjeta “Proveedores críticos” → ir a pantalla de Análisis por Proveedor filtrando solo críticos
+* click en un proveedor de tabla/ranking → abrir detalle de ese proveedor con mismos filtros
+* click en una marca → abrir detalle por códigos modelo de esa marca
+* click en un código modelo → ver evolución temporal de ese modelo
+
+## 8) Modelo de datos esperado
+
+Quiero que revises el dataset actual y lo adaptes para que exista una capa base transaccional con estos campos mínimos:
+
+* fecha_oc
+* semana_oc
+* mes_oc
+* anio_oc
+* proveedor
+* marca_normalizada
+* conservacion
+* cod_modelo
+* descripcion
+* cantidad_pedida
+* cantidad_recibida
+* cantidad_rechazada
+* pendiente_unidades
+* fill_rate_linea
+* kg_unitario (si está disponible)
+
+Y luego una capa de agregación dinámica según filtros/rangos.
+
+## 9) Qué necesito que hagas ahora
+
+Quiero que hagas esto en orden:
+
+### Paso 1
+
+Revisá la estructura actual del proyecto y detectá:
+
+* dónde se definen los filtros
+* dónde se calculan las tarjetas
+* dónde se calculan las tablas
+* dónde se construye la serie temporal del gráfico
+
+### Paso 2
+
+Proponé una refactorización mínima pero prolija para soportar:
+
+* rangos de fechas
+* granularidad week/month/year
+* comparación de períodos
+* marca_normalizada
+* cod_modelo en detalle
+
+### Paso 3
+
+Implementá los cambios necesarios en backend y frontend.
+
+### Paso 4
+
+Mostrame claramente:
+
+* qué archivos tocaste
+* qué cambiaste en cada uno
+* qué decisiones tomaste
+* qué quedó pendiente
+
+## 10) Restricciones importantes
+
+* No rompas la UI actual si no hace falta.
+* Priorizá cambios incrementales y funcionales.
+* Si hay que crear utilidades nuevas para agregación por período, hacelo.
+* Si hay que crear tipos/interfaces nuevas, hacelo prolijo.
+* Si encontrás lógica que hoy depende de una sola semana, reemplazarla por lógica de rango.
+* Si hay datos mockeados o hardcodeados, reemplazalos por lógica consistente con los filtros.
+
+## 11) Resultado esperado
+
+Quiero terminar con un dashboard donde:
+
+* pueda seleccionar semanas, meses, años o rangos
+* el fill rate total represente el período completo
+* pueda comparar períodos
+* pueda ver evolución por semana/mes/año
+* la marca esté limpia
+* el detalle esté por código modelo
+* y haya drill-down real entre tarjetas y tablas
+
+Empezá por inspeccionar el proyecto actual y devolveme un plan breve antes de aplicar cambios.

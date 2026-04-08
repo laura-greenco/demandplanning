@@ -15,7 +15,13 @@ const conservacionColor: Record<string, string> = {
   Refrigerado: "bg-blue-50 text-blue-700 border-blue-200",
   Congelado: "bg-indigo-50 text-indigo-700 border-indigo-200",
   Seco: "bg-amber-50 text-amber-700 border-amber-200",
+  Chocolates: "bg-orange-50 text-orange-700 border-orange-200",
 };
+
+function getConservacionColor(c: string): string {
+  const key = Object.keys(conservacionColor).find((k) => c.toLowerCase().includes(k.toLowerCase()));
+  return key ? conservacionColor[key] : "bg-muted text-muted-foreground border-border";
+}
 
 export default function BrandConservation() {
   const { filters } = useFilters();
@@ -34,15 +40,8 @@ export default function BrandConservation() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div>
-          <Skeleton className="h-7 w-64 mb-2" />
-          <Skeleton className="h-4 w-56" />
-        </div>
-        <Card>
-          <div className="space-y-3 p-6">
-            {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
-          </div>
-        </Card>
+        <Skeleton className="h-7 w-64 mb-2" />
+        <Card><div className="space-y-3 p-6">{[1,2,3,4].map(i=><Skeleton key={i} className="h-10 w-full"/>)}</div></Card>
       </div>
     );
   }
@@ -54,8 +53,8 @@ export default function BrandConservation() {
     tableData = tableData.filter(
       (item) =>
         item.proveedor.toLowerCase().includes(term) ||
-        item.marca.toLowerCase().includes(term) ||
-        item.conservacion.toLowerCase().includes(term)
+        item.marcaNormalizada.toLowerCase().includes(term) ||
+        item.conservacionNormalizada.toLowerCase().includes(term)
     );
   }
 
@@ -81,8 +80,7 @@ export default function BrandConservation() {
         onClick={() => requestSort(sortKey)}
         className="h-8 px-2 -ml-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1 hover:text-foreground"
       >
-        {label}
-        <ArrowUpDown className="w-3 h-3" />
+        {label}<ArrowUpDown className="w-3 h-3" />
       </Button>
     </TableHead>
   );
@@ -108,7 +106,7 @@ export default function BrandConservation() {
             />
           </div>
           <div className="text-xs text-muted-foreground">
-            Mostrando <span className="font-semibold text-foreground">{tableData.length}</span> registros
+            <span className="font-semibold text-foreground">{tableData.length}</span> registros
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -116,8 +114,8 @@ export default function BrandConservation() {
             <TableHeader className="bg-muted/30">
               <TableRow>
                 <SortHeader label="Proveedor" sortKey="proveedor" />
-                <SortHeader label="Marca" sortKey="marca" />
-                <SortHeader label="Conservación" sortKey="conservacion" />
+                <SortHeader label="Marca" sortKey="marcaNormalizada" />
+                <SortHeader label="Conservación" sortKey="conservacionNormalizada" />
                 <SortHeader label="Unid. Pedidas" sortKey="unidadesPedidas" />
                 <SortHeader label="Unid. Recibidas" sortKey="unidadesRecibidas" />
                 <SortHeader label="Fill Rate" sortKey="fillRate" />
@@ -127,20 +125,18 @@ export default function BrandConservation() {
               {tableData.map((row, i) => (
                 <TableRow key={i} className="hover:bg-muted/20 transition-colors">
                   <TableCell className="font-semibold text-sm">{row.proveedor}</TableCell>
-                  <TableCell className="text-sm">{row.marca}</TableCell>
+                  <TableCell className="text-sm font-medium">{row.marcaNormalizada || row.marca}</TableCell>
                   <TableCell>
                     <Badge
                       variant="outline"
-                      className={`font-normal text-xs ${conservacionColor[row.conservacion] ?? "bg-muted text-muted-foreground"}`}
+                      className={`font-normal text-xs ${getConservacionColor(row.conservacionNormalizada || row.conservacion)}`}
                     >
-                      {row.conservacion}
+                      {row.conservacionNormalizada || row.conservacion}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-sm">{formatNumber(row.unidadesPedidas)}</TableCell>
                   <TableCell className="text-sm">{formatNumber(row.unidadesRecibidas)}</TableCell>
-                  <TableCell>
-                    <SemaphoreBadge fillRate={row.fillRate} />
-                  </TableCell>
+                  <TableCell><SemaphoreBadge fillRate={row.fillRate} /></TableCell>
                 </TableRow>
               ))}
               {tableData.length === 0 && (

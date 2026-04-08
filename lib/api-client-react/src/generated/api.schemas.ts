@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Api
  * Green&Co Fill Rate Dashboard API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 export interface HealthStatus {
   status: string;
@@ -11,13 +11,26 @@ export interface HealthStatus {
 
 export interface DashboardSummary {
   fillRateTotal: number;
-  fillRatePrevio: number;
+  fillRateComparativo?: number | null;
+  deltaAbsoluto?: number | null;
+  deltaPct?: number | null;
   unidadesPedidas: number;
   unidadesRecibidas: number;
   unidadesRechazadas: number;
   proveedoresActivos: number;
+  codigosModeloActivos: number;
   proveedoresCriticos: number;
   ultimaSemana: string;
+  periodoFrom: string;
+  periodoTo: string;
+  comparisonMode: string;
+}
+
+export interface TrendDataPoint {
+  periodo: string;
+  unidadesPedidas: number;
+  unidadesRecibidas: number;
+  fillRate: number;
 }
 
 export interface WeeklyProviderRow {
@@ -32,7 +45,9 @@ export interface WeeklyProviderRow {
 export interface MarcaConservaRow {
   proveedor: string;
   marca: string;
+  marcaNormalizada: string;
   conservacion: string;
+  conservacionNormalizada: string;
   unidadesPedidas: number;
   unidadesRecibidas: number;
   fillRate: number;
@@ -40,10 +55,10 @@ export interface MarcaConservaRow {
 
 export interface SkuRow {
   proveedor: string;
-  sku: string;
+  codModelo: string;
   descripcion: string;
-  marca: string;
-  conservacion: string;
+  marcaNormalizada: string;
+  conservacionNormalizada: string;
   unidadesPedidas: number;
   unidadesRecibidas: number;
   fillRate: number;
@@ -52,11 +67,48 @@ export interface SkuRow {
 export interface FilterOptions {
   proveedores: string[];
   semanas: string[];
+  meses: string[];
+  anios: string[];
   marcas: string[];
   conservaciones: string[];
 }
 
+export type GetDashboardSummaryParams = {
+  semana_from?: string;
+  semana_to?: string;
+  comparison_mode?: GetDashboardSummaryComparisonMode;
+  proveedor?: string;
+  marca?: string;
+  conservacion?: string;
+};
+
+export type GetDashboardSummaryComparisonMode =
+  (typeof GetDashboardSummaryComparisonMode)[keyof typeof GetDashboardSummaryComparisonMode];
+
+export const GetDashboardSummaryComparisonMode = {
+  none: "none",
+  previous_period: "previous_period",
+} as const;
+
+export type GetTrendDataParams = {
+  semana_from?: string;
+  semana_to?: string;
+  granularity?: GetTrendDataGranularity;
+  proveedor?: string;
+};
+
+export type GetTrendDataGranularity =
+  (typeof GetTrendDataGranularity)[keyof typeof GetTrendDataGranularity];
+
+export const GetTrendDataGranularity = {
+  week: "week",
+  month: "month",
+  year: "year",
+} as const;
+
 export type GetWeeklyDataParams = {
+  semana_from?: string;
+  semana_to?: string;
   proveedor?: string;
   semana?: string;
 };

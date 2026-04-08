@@ -5,6 +5,8 @@ import { z } from "zod/v4";
 export const dashSemanalProveedorTable = pgTable("dash_semanal_proveedor", {
   id: serial("id").primaryKey(),
   semana: text("semana").notNull(),
+  mesOc: text("mes_oc").notNull().default(""),
+  anioOc: text("anio_oc").notNull().default(""),
   proveedor: text("proveedor").notNull(),
   unidadesPedidas: integer("unidades_pedidas").notNull().default(0),
   unidadesRecibidas: integer("unidades_recibidas").notNull().default(0),

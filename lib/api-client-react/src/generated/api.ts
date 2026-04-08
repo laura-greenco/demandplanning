@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Api
  * Green&Co Fill Rate Dashboard API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 import { useQuery } from "@tanstack/react-query";
 import type {
@@ -16,12 +16,15 @@ import type {
 import type {
   DashboardSummary,
   FilterOptions,
+  GetDashboardSummaryParams,
   GetMarcaConservaDataParams,
   GetSkuDataParams,
+  GetTrendDataParams,
   GetWeeklyDataParams,
   HealthStatus,
   MarcaConservaRow,
   SkuRow,
+  TrendDataPoint,
   WeeklyProviderRow,
 } from "./api.schemas";
 
@@ -35,7 +38,6 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const getHealthCheckUrl = () => {
@@ -111,44 +113,65 @@ export function useHealthCheck<
 }
 
 /**
- * Returns overall fill rate KPIs, active providers, critical providers
- * @summary Get executive summary KPIs
+ * @summary Get executive summary KPIs for a period
  */
-export const getGetDashboardSummaryUrl = () => {
-  return `/api/dashboard/summary`;
+export const getGetDashboardSummaryUrl = (
+  params?: GetDashboardSummaryParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/dashboard/summary?${stringifiedParams}`
+    : `/api/dashboard/summary`;
 };
 
 export const getDashboardSummary = async (
+  params?: GetDashboardSummaryParams,
   options?: RequestInit,
 ): Promise<DashboardSummary> => {
-  return customFetch<DashboardSummary>(getGetDashboardSummaryUrl(), {
+  return customFetch<DashboardSummary>(getGetDashboardSummaryUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetDashboardSummaryQueryKey = () => {
-  return [`/api/dashboard/summary`] as const;
+export const getGetDashboardSummaryQueryKey = (
+  params?: GetDashboardSummaryParams,
+) => {
+  return [`/api/dashboard/summary`, ...(params ? [params] : [])] as const;
 };
 
 export const getGetDashboardSummaryQueryOptions = <
   TData = Awaited<ReturnType<typeof getDashboardSummary>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getDashboardSummary>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetDashboardSummaryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDashboardSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetDashboardSummaryQueryKey();
+  const queryKey =
+    queryOptions?.queryKey ?? getGetDashboardSummaryQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof getDashboardSummary>>
-  > = ({ signal }) => getDashboardSummary({ signal, ...requestOptions });
+  > = ({ signal }) =>
+    getDashboardSummary(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getDashboardSummary>>,
@@ -163,21 +186,24 @@ export type GetDashboardSummaryQueryResult = NonNullable<
 export type GetDashboardSummaryQueryError = ErrorType<unknown>;
 
 /**
- * @summary Get executive summary KPIs
+ * @summary Get executive summary KPIs for a period
  */
 
 export function useGetDashboardSummary<
   TData = Awaited<ReturnType<typeof getDashboardSummary>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getDashboardSummary>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetDashboardSummaryQueryOptions(options);
+>(
+  params?: GetDashboardSummaryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDashboardSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDashboardSummaryQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -187,7 +213,101 @@ export function useGetDashboardSummary<
 }
 
 /**
- * @summary Get weekly fill rate by provider
+ * @summary Get time-series fill rate aggregated by granularity
+ */
+export const getGetTrendDataUrl = (params?: GetTrendDataParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/dashboard/trend?${stringifiedParams}`
+    : `/api/dashboard/trend`;
+};
+
+export const getTrendData = async (
+  params?: GetTrendDataParams,
+  options?: RequestInit,
+): Promise<TrendDataPoint[]> => {
+  return customFetch<TrendDataPoint[]>(getGetTrendDataUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTrendDataQueryKey = (params?: GetTrendDataParams) => {
+  return [`/api/dashboard/trend`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetTrendDataQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTrendData>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTrendDataParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTrendData>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTrendDataQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTrendData>>> = ({
+    signal,
+  }) => getTrendData(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTrendData>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTrendDataQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTrendData>>
+>;
+export type GetTrendDataQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get time-series fill rate aggregated by granularity
+ */
+
+export function useGetTrendData<
+  TData = Awaited<ReturnType<typeof getTrendData>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTrendDataParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTrendData>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTrendDataQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get per-provider data for a period
  */
 export const getGetWeeklyDataUrl = (params?: GetWeeklyDataParams) => {
   const normalizedParams = new URLSearchParams();
@@ -254,7 +374,7 @@ export type GetWeeklyDataQueryResult = NonNullable<
 export type GetWeeklyDataQueryError = ErrorType<unknown>;
 
 /**
- * @summary Get weekly fill rate by provider
+ * @summary Get per-provider data for a period
  */
 
 export function useGetWeeklyData<
@@ -384,7 +504,7 @@ export function useGetMarcaConservaData<
 }
 
 /**
- * @summary Get fill rate by SKU
+ * @summary Get fill rate by SKU / model code
  */
 export const getGetSkuDataUrl = (params?: GetSkuDataParams) => {
   const normalizedParams = new URLSearchParams();
@@ -451,7 +571,7 @@ export type GetSkuDataQueryResult = NonNullable<
 export type GetSkuDataQueryError = ErrorType<unknown>;
 
 /**
- * @summary Get fill rate by SKU
+ * @summary Get fill rate by SKU / model code
  */
 
 export function useGetSkuData<
@@ -478,7 +598,6 @@ export function useGetSkuData<
 }
 
 /**
- * Returns unique values for all filter dropdowns
  * @summary Get available filter options
  */
 export const getGetFilterOptionsUrl = () => {

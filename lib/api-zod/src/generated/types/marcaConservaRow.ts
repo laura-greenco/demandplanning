@@ -3,13 +3,15 @@
  * Do not edit manually.
  * Api
  * Green&Co Fill Rate Dashboard API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 
 export interface MarcaConservaRow {
   proveedor: string;
   marca: string;
+  marcaNormalizada: string;
   conservacion: string;
+  conservacionNormalizada: string;
   unidadesPedidas: number;
   unidadesRecibidas: number;
   fillRate: number;

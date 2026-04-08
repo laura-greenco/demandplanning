@@ -3,10 +3,12 @@
  * Do not edit manually.
  * Api
  * Green&Co Fill Rate Dashboard API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 
 export type GetWeeklyDataParams = {
+  semana_from?: string;
+  semana_to?: string;
   proveedor?: string;
   semana?: string;
 };

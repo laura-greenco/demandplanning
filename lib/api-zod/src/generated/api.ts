@@ -3,12 +3,11 @@
  * Do not edit manually.
  * Api
  * Green&Co Fill Rate Dashboard API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -16,24 +15,66 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * Returns overall fill rate KPIs, active providers, critical providers
- * @summary Get executive summary KPIs
+ * @summary Get executive summary KPIs for a period
  */
+export const getDashboardSummaryQueryComparisonModeDefault = `none`;
+
+export const GetDashboardSummaryQueryParams = zod.object({
+  semana_from: zod.coerce.string().optional(),
+  semana_to: zod.coerce.string().optional(),
+  comparison_mode: zod
+    .enum(["none", "previous_period"])
+    .default(getDashboardSummaryQueryComparisonModeDefault),
+  proveedor: zod.coerce.string().optional(),
+  marca: zod.coerce.string().optional(),
+  conservacion: zod.coerce.string().optional(),
+});
+
 export const GetDashboardSummaryResponse = zod.object({
   fillRateTotal: zod.number(),
-  fillRatePrevio: zod.number(),
+  fillRateComparativo: zod.number().nullish(),
+  deltaAbsoluto: zod.number().nullish(),
+  deltaPct: zod.number().nullish(),
   unidadesPedidas: zod.number(),
   unidadesRecibidas: zod.number(),
   unidadesRechazadas: zod.number(),
   proveedoresActivos: zod.number(),
+  codigosModeloActivos: zod.number(),
   proveedoresCriticos: zod.number(),
   ultimaSemana: zod.string(),
+  periodoFrom: zod.string(),
+  periodoTo: zod.string(),
+  comparisonMode: zod.string(),
 });
 
 /**
- * @summary Get weekly fill rate by provider
+ * @summary Get time-series fill rate aggregated by granularity
+ */
+export const getTrendDataQueryGranularityDefault = `week`;
+
+export const GetTrendDataQueryParams = zod.object({
+  semana_from: zod.coerce.string().optional(),
+  semana_to: zod.coerce.string().optional(),
+  granularity: zod
+    .enum(["week", "month", "year"])
+    .default(getTrendDataQueryGranularityDefault),
+  proveedor: zod.coerce.string().optional(),
+});
+
+export const GetTrendDataResponseItem = zod.object({
+  periodo: zod.string(),
+  unidadesPedidas: zod.number(),
+  unidadesRecibidas: zod.number(),
+  fillRate: zod.number(),
+});
+export const GetTrendDataResponse = zod.array(GetTrendDataResponseItem);
+
+/**
+ * @summary Get per-provider data for a period
  */
 export const GetWeeklyDataQueryParams = zod.object({
+  semana_from: zod.coerce.string().optional(),
+  semana_to: zod.coerce.string().optional(),
   proveedor: zod.coerce.string().optional(),
   semana: zod.coerce.string().optional(),
 });
@@ -60,7 +101,9 @@ export const GetMarcaConservaDataQueryParams = zod.object({
 export const GetMarcaConservaDataResponseItem = zod.object({
   proveedor: zod.string(),
   marca: zod.string(),
+  marcaNormalizada: zod.string(),
   conservacion: zod.string(),
+  conservacionNormalizada: zod.string(),
   unidadesPedidas: zod.number(),
   unidadesRecibidas: zod.number(),
   fillRate: zod.number(),
@@ -70,7 +113,7 @@ export const GetMarcaConservaDataResponse = zod.array(
 );
 
 /**
- * @summary Get fill rate by SKU
+ * @summary Get fill rate by SKU / model code
  */
 export const GetSkuDataQueryParams = zod.object({
   proveedor: zod.coerce.string().optional(),
@@ -80,10 +123,10 @@ export const GetSkuDataQueryParams = zod.object({
 
 export const GetSkuDataResponseItem = zod.object({
   proveedor: zod.string(),
-  sku: zod.string(),
+  codModelo: zod.string(),
   descripcion: zod.string(),
-  marca: zod.string(),
-  conservacion: zod.string(),
+  marcaNormalizada: zod.string(),
+  conservacionNormalizada: zod.string(),
   unidadesPedidas: zod.number(),
   unidadesRecibidas: zod.number(),
   fillRate: zod.number(),
@@ -91,12 +134,13 @@ export const GetSkuDataResponseItem = zod.object({
 export const GetSkuDataResponse = zod.array(GetSkuDataResponseItem);
 
 /**
- * Returns unique values for all filter dropdowns
  * @summary Get available filter options
  */
 export const GetFilterOptionsResponse = zod.object({
   proveedores: zod.array(zod.string()),
   semanas: zod.array(zod.string()),
+  meses: zod.array(zod.string()),
+  anios: zod.array(zod.string()),
   marcas: zod.array(zod.string()),
   conservaciones: zod.array(zod.string()),
 });

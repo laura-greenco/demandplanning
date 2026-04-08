@@ -3,16 +3,22 @@
  * Do not edit manually.
  * Api
  * Green&Co Fill Rate Dashboard API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 
 export interface DashboardSummary {
   fillRateTotal: number;
-  fillRatePrevio: number;
+  fillRateComparativo?: number | null;
+  deltaAbsoluto?: number | null;
+  deltaPct?: number | null;
   unidadesPedidas: number;
   unidadesRecibidas: number;
   unidadesRechazadas: number;
   proveedoresActivos: number;
+  codigosModeloActivos: number;
   proveedoresCriticos: number;
   ultimaSemana: string;
+  periodoFrom: string;
+  periodoTo: string;
+  comparisonMode: string;
 }

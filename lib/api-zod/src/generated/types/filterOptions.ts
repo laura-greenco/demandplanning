@@ -3,12 +3,14 @@
  * Do not edit manually.
  * Api
  * Green&Co Fill Rate Dashboard API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 
 export interface FilterOptions {
   proveedores: string[];
   semanas: string[];
+  meses: string[];
+  anios: string[];
   marcas: string[];
   conservaciones: string[];
 }

@@ -1,13 +1,20 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Users, PackageSearch, Boxes, Filter, X, RefreshCw, CheckCircle2 } from "lucide-react";
+import {
+  LayoutDashboard, Users, PackageSearch, Boxes,
+  Filter, X, RefreshCw, CheckCircle2, ChevronDown,
+} from "lucide-react";
 import { useGetFilterOptions } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useFilters } from "@/hooks/use-filters";
+import { useFilters, type Granularity, type ComparisonMode } from "@/hooks/use-filters";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+// ---------------------------------------------------------------------------
+// Sidebar
+// ---------------------------------------------------------------------------
 
 function Sidebar() {
   const [location] = useLocation();
@@ -67,6 +74,10 @@ function Sidebar() {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Sync button
+// ---------------------------------------------------------------------------
+
 function SyncButton() {
   const queryClient = useQueryClient();
   const [state, setState] = useState<"idle" | "loading" | "done" | "error">("idle");
@@ -96,125 +107,254 @@ function SyncButton() {
           size="sm"
           onClick={handleSync}
           disabled={state === "loading"}
-          className={`ml-auto h-8 text-xs px-3 shrink-0 transition-all ${
-            state === "done"
-              ? "border-green-300 bg-green-50 text-green-700 hover:bg-green-50"
-              : state === "error"
-              ? "border-red-300 bg-red-50 text-red-700 hover:bg-red-50"
-              : ""
+          className={`h-8 text-xs px-3 shrink-0 transition-all ${
+            state === "done" ? "border-green-300 bg-green-50 text-green-700 hover:bg-green-50" :
+            state === "error" ? "border-red-300 bg-red-50 text-red-700 hover:bg-red-50" : ""
           }`}
         >
-          {state === "loading" ? (
-            <RefreshCw className="w-3 h-3 mr-1.5 animate-spin" />
-          ) : state === "done" ? (
-            <CheckCircle2 className="w-3 h-3 mr-1.5" />
-          ) : (
-            <RefreshCw className="w-3 h-3 mr-1.5" />
-          )}
-          {state === "loading"
-            ? "Sincronizando..."
-            : state === "done"
-            ? `Actualizado ${lastSynced ?? ""}`
-            : state === "error"
-            ? "Error al sincronizar"
-            : "Sincronizar datos"}
+          {state === "loading" ? <RefreshCw className="w-3 h-3 mr-1.5 animate-spin" /> :
+           state === "done" ? <CheckCircle2 className="w-3 h-3 mr-1.5" /> :
+           <RefreshCw className="w-3 h-3 mr-1.5" />}
+          {state === "loading" ? "Sincronizando..." :
+           state === "done" ? `Actualizado ${lastSynced ?? ""}` :
+           state === "error" ? "Error al sincronizar" : "Sincronizar"}
         </Button>
       </TooltipTrigger>
       <TooltipContent side="bottom" className="text-xs max-w-56">
-        Importa los datos más recientes desde Google Sheets y actualiza el dashboard.
+        Importa los datos más recientes desde Google Sheets.
       </TooltipContent>
     </Tooltip>
   );
 }
 
+// ---------------------------------------------------------------------------
+// Global filter bar (two rows)
+// ---------------------------------------------------------------------------
+
 function GlobalFilters() {
   const { data: options } = useGetFilterOptions();
-  const { filters, setFilter, resetFilters } = useFilters();
+  const { filters, setFilter, setPeriod, resetFilters } = useFilters();
 
-  const activeFiltersCount = Object.values(filters).filter(Boolean).length;
+  const semanas = (options?.semanas ?? []).filter(Boolean).sort();
+  const firstSemana = semanas[0] ?? "";
+  const lastSemana = semanas[semanas.length - 1] ?? "";
+
+  // Preset definitions
+  const presets = [
+    {
+      label: "L4S",
+      title: "Últimas 4 semanas",
+      from: semanas.length >= 4 ? semanas[semanas.length - 4] : firstSemana,
+      to: lastSemana,
+    },
+    {
+      label: "L3M",
+      title: "Últimas 3 meses (~13 semanas)",
+      from: semanas.length >= 13 ? semanas[semanas.length - 13] : firstSemana,
+      to: lastSemana,
+    },
+    {
+      label: "YTD",
+      title: "Acumulado anual",
+      from: firstSemana,
+      to: lastSemana,
+    },
+    {
+      label: "Todo",
+      title: "Período completo disponible",
+      from: "",
+      to: "",
+    },
+  ];
+
+  const isPresetActive = (from: string, to: string) =>
+    filters.semanaFrom === from && filters.semanaTo === to;
+
+  const dimensionFiltersActive =
+    (filters.proveedor || filters.marca || filters.conservacion || filters.comparisonMode !== "none");
 
   return (
-    <div className="bg-card border-b border-border sticky top-0 z-10 px-6 py-3 flex items-center gap-4">
-      <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground mr-1 shrink-0">
-        <Filter className="w-3.5 h-3.5" />
-        Filtros
+    <div className="bg-card border-b border-border sticky top-0 z-10">
+      {/* Row 1: Period controls */}
+      <div className="px-5 py-2.5 flex items-center gap-3 border-b border-border/50">
+        <div className="flex items-center gap-1 text-xs font-semibold text-muted-foreground shrink-0">
+          <Filter className="w-3.5 h-3.5" />
+          Período
+        </div>
+
+        {/* Presets */}
+        <div className="flex items-center gap-1">
+          {presets.map((p) => (
+            <Tooltip key={p.label}>
+              <TooltipTrigger asChild>
+                <button
+                  onClick={() => setPeriod(p.from, p.to)}
+                  className={`h-7 px-2.5 rounded text-xs font-semibold transition-all ${
+                    isPresetActive(p.from, p.to)
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">{p.title}</TooltipContent>
+            </Tooltip>
+          ))}
+        </div>
+
+        <div className="w-px h-5 bg-border" />
+
+        {/* From */}
+        <div className="flex items-center gap-1.5 text-xs">
+          <span className="text-muted-foreground font-medium shrink-0">De</span>
+          <Select
+            value={filters.semanaFrom || "__all__"}
+            onValueChange={(v) => setFilter("semanaFrom", v === "__all__" ? "" : v)}
+          >
+            <SelectTrigger className="h-7 text-xs bg-background w-32">
+              <SelectValue placeholder="Inicio" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">Inicio</SelectItem>
+              {semanas.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <span className="text-muted-foreground font-medium shrink-0">a</span>
+          <Select
+            value={filters.semanaTo || "__all__"}
+            onValueChange={(v) => setFilter("semanaTo", v === "__all__" ? "" : v)}
+          >
+            <SelectTrigger className="h-7 text-xs bg-background w-32">
+              <SelectValue placeholder="Fin" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">Fin</SelectItem>
+              {semanas.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="w-px h-5 bg-border" />
+
+        {/* Granularity */}
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground font-medium shrink-0">Ver por</span>
+          <Select
+            value={filters.granularity}
+            onValueChange={(v) => setFilter("granularity", v as Granularity)}
+          >
+            <SelectTrigger className="h-7 text-xs bg-background w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="week">Semana</SelectItem>
+              <SelectItem value="month">Mes</SelectItem>
+              <SelectItem value="year">Año</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="ml-auto">
+          <SyncButton />
+        </div>
       </div>
 
-      <div className="w-52">
-        <Select value={filters.proveedor || "all"} onValueChange={(val) => setFilter("proveedor", val === "all" ? "" : val)}>
-          <SelectTrigger className="h-8 text-xs bg-background">
-            <SelectValue placeholder="Proveedor" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos los proveedores</SelectItem>
-            {options?.proveedores?.filter(Boolean).map((opt) => (
-              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {/* Row 2: Dimension filters */}
+      <div className="px-5 py-2 flex items-center gap-3">
+        <div className="flex items-center gap-1 text-xs font-semibold text-muted-foreground shrink-0">
+          <Filter className="w-3 h-3" />
+          Filtros
+        </div>
 
-      <div className="w-36">
-        <Select value={filters.semana || "all"} onValueChange={(val) => setFilter("semana", val === "all" ? "" : val)}>
-          <SelectTrigger className="h-8 text-xs bg-background">
-            <SelectValue placeholder="Semana" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas las semanas</SelectItem>
-            {options?.semanas?.filter(Boolean).map((opt) => (
-              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="w-44">
-        <Select value={filters.marca || "all"} onValueChange={(val) => setFilter("marca", val === "all" ? "" : val)}>
-          <SelectTrigger className="h-8 text-xs bg-background">
-            <SelectValue placeholder="Marca" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas las marcas</SelectItem>
-            {options?.marcas?.filter(Boolean).map((opt) => (
-              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="w-40">
-        <Select value={filters.conservacion || "all"} onValueChange={(val) => setFilter("conservacion", val === "all" ? "" : val)}>
-          <SelectTrigger className="h-8 text-xs bg-background">
-            <SelectValue placeholder="Conservación" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas las conservaciones</SelectItem>
-            {options?.conservaciones?.filter(Boolean).map((opt) => (
-              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {activeFiltersCount > 0 && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={resetFilters}
-          className="h-8 text-xs px-2.5 text-muted-foreground hover:text-foreground ml-1"
+        <Select
+          value={filters.proveedor || "__all__"}
+          onValueChange={(v) => setFilter("proveedor", v === "__all__" ? "" : v)}
         >
-          <X className="w-3 h-3 mr-1" />
-          Limpiar
-          <Badge variant="secondary" className="ml-1.5 rounded-sm px-1 py-0 text-[10px] h-4">
-            {activeFiltersCount}
-          </Badge>
-        </Button>
-      )}
+          <SelectTrigger className="h-7 text-xs bg-background w-52">
+            <SelectValue placeholder="Todos los proveedores" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">Todos los proveedores</SelectItem>
+            {(options?.proveedores ?? []).filter(Boolean).map((opt) => (
+              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
-      <SyncButton />
+        <Select
+          value={filters.marca || "__all__"}
+          onValueChange={(v) => setFilter("marca", v === "__all__" ? "" : v)}
+        >
+          <SelectTrigger className="h-7 text-xs bg-background w-44">
+            <SelectValue placeholder="Todas las marcas" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">Todas las marcas</SelectItem>
+            {(options?.marcas ?? []).filter(Boolean).map((opt) => (
+              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={filters.conservacion || "__all__"}
+          onValueChange={(v) => setFilter("conservacion", v === "__all__" ? "" : v)}
+        >
+          <SelectTrigger className="h-7 text-xs bg-background w-40">
+            <SelectValue placeholder="Todas" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">Todas las conservaciones</SelectItem>
+            {(options?.conservaciones ?? []).filter(Boolean).map((opt) => (
+              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <div className="w-px h-5 bg-border" />
+
+        {/* Comparison mode */}
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground font-medium shrink-0">Comparar</span>
+          <Select
+            value={filters.comparisonMode}
+            onValueChange={(v) => setFilter("comparisonMode", v as ComparisonMode)}
+          >
+            <SelectTrigger className="h-7 text-xs bg-background w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Sin comparación</SelectItem>
+              <SelectItem value="previous_period">Período anterior</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {dimensionFiltersActive && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setFilter("proveedor", "");
+              setFilter("marca", "");
+              setFilter("conservacion", "");
+              setFilter("comparisonMode", "none");
+            }}
+            className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground ml-1"
+          >
+            <X className="w-3 h-3 mr-1" />
+            Limpiar filtros
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// AppLayout
+// ---------------------------------------------------------------------------
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   return (

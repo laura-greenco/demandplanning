@@ -3,15 +3,20 @@
  * Do not edit manually.
  * Api
  * Green&Co Fill Rate Dashboard API
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 
 export * from "./dashboardSummary";
 export * from "./filterOptions";
+export * from "./getDashboardSummaryComparisonMode";
+export * from "./getDashboardSummaryParams";
 export * from "./getMarcaConservaDataParams";
 export * from "./getSkuDataParams";
+export * from "./getTrendDataGranularity";
+export * from "./getTrendDataParams";
 export * from "./getWeeklyDataParams";
 export * from "./healthStatus";
 export * from "./marcaConservaRow";
 export * from "./skuRow";
+export * from "./trendDataPoint";
 export * from "./weeklyProviderRow";

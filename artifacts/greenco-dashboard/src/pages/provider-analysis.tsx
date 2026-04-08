@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SemaphoreBadge } from "@/components/semaphore-badge";
-import { formatNumber } from "@/lib/formatters";
+import { formatNumber, formatPercent } from "@/lib/formatters";
 import { Search, ArrowUpDown } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -19,44 +19,35 @@ export default function ProviderAnalysis() {
   });
 
   const { data, isLoading } = useGetWeeklyData({
+    semana_from: filters.semanaFrom || undefined,
+    semana_to: filters.semanaTo || undefined,
     proveedor: filters.proveedor || undefined,
-    semana: filters.semana || undefined,
   });
 
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div>
-          <Skeleton className="h-7 w-64 mb-2" />
-          <Skeleton className="h-4 w-48" />
-        </div>
-        <Card>
-          <div className="space-y-3 p-6">
-            {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
-          </div>
-        </Card>
+        <Skeleton className="h-7 w-64 mb-2" />
+        <Card><div className="space-y-3 p-6">{[1,2,3,4,5].map(i=><Skeleton key={i} className="h-10 w-full"/>)}</div></Card>
       </div>
     );
   }
 
-  const aggregatedData = (data ?? []).reduce((acc: Record<string, any>, row) => {
-    if (!acc[row.proveedor]) {
-      acc[row.proveedor] = {
-        proveedor: row.proveedor,
-        unidadesPedidas: 0,
-        unidadesRecibidas: 0,
-        unidadesRechazadas: 0,
-      };
-    }
-    acc[row.proveedor].unidadesPedidas += row.unidadesPedidas;
-    acc[row.proveedor].unidadesRecibidas += row.unidadesRecibidas;
-    acc[row.proveedor].unidadesRechazadas += row.unidadesRechazadas;
-    return acc;
-  }, {});
+  // Aggregate per provider over the full period
+  const providerMap: Record<string, { pedidas: number; recibidas: number; rechazadas: number }> = {};
+  for (const row of data ?? []) {
+    if (!providerMap[row.proveedor]) providerMap[row.proveedor] = { pedidas: 0, recibidas: 0, rechazadas: 0 };
+    providerMap[row.proveedor].pedidas += row.unidadesPedidas;
+    providerMap[row.proveedor].recibidas += row.unidadesRecibidas;
+    providerMap[row.proveedor].rechazadas += row.unidadesRechazadas;
+  }
 
-  let tableData = Object.values(aggregatedData).map((item: any) => ({
-    ...item,
-    fillRate: item.unidadesPedidas > 0 ? item.unidadesRecibidas / item.unidadesPedidas : 0,
+  let tableData = Object.entries(providerMap).map(([proveedor, s]) => ({
+    proveedor,
+    unidadesPedidas: s.pedidas,
+    unidadesRecibidas: s.recibidas,
+    unidadesRechazadas: s.rechazadas,
+    fillRate: s.pedidas > 0 ? s.recibidas / s.pedidas : 0,
   }));
 
   if (searchTerm) {
@@ -66,8 +57,8 @@ export default function ProviderAnalysis() {
   }
 
   tableData.sort((a, b) => {
-    const aVal = a[sortConfig.key];
-    const bVal = b[sortConfig.key];
+    const aVal = a[sortConfig.key as keyof typeof a] as number | string;
+    const bVal = b[sortConfig.key as keyof typeof b] as number | string;
     if (aVal < bVal) return sortConfig.direction === "asc" ? -1 : 1;
     if (aVal > bVal) return sortConfig.direction === "asc" ? 1 : -1;
     return 0;
@@ -87,17 +78,22 @@ export default function ProviderAnalysis() {
         onClick={() => requestSort(sortKey)}
         className="h-8 px-2 -ml-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1 hover:text-foreground"
       >
-        {label}
-        <ArrowUpDown className="w-3 h-3" />
+        {label}<ArrowUpDown className="w-3 h-3" />
       </Button>
     </TableHead>
   );
+
+  const periodoLabel = filters.semanaFrom || filters.semanaTo
+    ? `${filters.semanaFrom || "inicio"} → ${filters.semanaTo || "fin"}`
+    : "Período completo";
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold tracking-tight">Análisis por Proveedor</h2>
-        <p className="text-sm text-muted-foreground mt-1">Fill rate acumulado por proveedor en el período seleccionado.</p>
+        <p className="text-sm text-muted-foreground mt-1">
+          Fill rate acumulado por proveedor · <span className="font-semibold">{periodoLabel}</span>
+        </p>
       </div>
 
       <Card className="shadow-sm overflow-hidden">
@@ -112,7 +108,7 @@ export default function ProviderAnalysis() {
             />
           </div>
           <div className="text-xs text-muted-foreground">
-            Mostrando <span className="font-semibold text-foreground">{tableData.length}</span> proveedores
+            <span className="font-semibold text-foreground">{tableData.length}</span> proveedores
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -133,9 +129,7 @@ export default function ProviderAnalysis() {
                   <TableCell className="text-sm">{formatNumber(row.unidadesPedidas)}</TableCell>
                   <TableCell className="text-sm">{formatNumber(row.unidadesRecibidas)}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{formatNumber(row.unidadesRechazadas)}</TableCell>
-                  <TableCell>
-                    <SemaphoreBadge fillRate={row.fillRate} />
-                  </TableCell>
+                  <TableCell><SemaphoreBadge fillRate={row.fillRate} /></TableCell>
                 </TableRow>
               ))}
               {tableData.length === 0 && (

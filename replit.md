@@ -13,44 +13,66 @@ pnpm workspace monorepo using TypeScript. Hosts the Green&Co Fill Rate Dashboard
 - **API framework**: Express 5
 - **Database**: PostgreSQL + Drizzle ORM
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
+- **API codegen**: Orval (from OpenAPI spec v0.2.0)
 - **Build**: esbuild (CJS bundle)
 - **Frontend**: React + Vite + Tailwind CSS + Recharts + Wouter
 
 ## Green&Co Fill Rate Dashboard
 
 ### What it does
-Executive dashboard for monitoring supplier fill rate performance at Green&Co. Tracks how reliably suppliers deliver ordered units.
+Executive dashboard for monitoring supplier fill rate performance at Green&Co. Tracks how reliably suppliers deliver ordered units. Full Spanish UI, green color palette, semaphore system.
 
 ### Pages
-- `/` — Executive Overview: KPIs (total fill rate, units ordered, active/critical providers), weekly trend chart, supplier ranking bar chart
-- `/proveedores` — Provider Analysis: sortable table with semaphore fill rate badges, WoW variation
-- `/marca-conserva` — Brand & Conservation: grouped analysis by brand and conservation type
-- `/sku` — SKU Detail: granular view for supplier negotiations
+- `/` — Resumen Ejecutivo: KPIs, insights strip, trend chart (with granularity: semana/mes/año), top-10 worst provider ranking
+- `/proveedores` — Análisis por Proveedor: sortable table aggregated over selected period, 242 providers
+- `/marca-conserva` — Marca y Conservación: color-coded conservation badges (Refrigerado=blue, Congelado=indigo, Seco=amber, Chocolates=orange), 382 records
+- `/sku` — Detalle SKU: granular view with cod_modelo for supplier negotiations, 3,470 SKU records
+
+### Global Filter Bar (two rows)
+**Row 1 — Period:**
+- Presets: L4S (last 4 semanas), L3M (last 13 semanas ≈3 months), YTD, Todo
+- From/To week dropdowns (semana_from / semana_to)
+- Granularity selector (Semana / Mes / Año) — affects trend chart
+- Sync button (triggers `/api/dashboard/sync`, invalidates all React Query cache)
+
+**Row 2 — Dimension filters:**
+- Proveedor, Marca, Conservación dropdowns
+- Comparar selector (Sin comparación / Período anterior)
+- Clear filters button (appears when any dimension filter is active)
+
+### API v0.2.0 Endpoints
+- `GET /api/dashboard/summary` — KPIs with optional period range, comparison mode, delta fields
+- `GET /api/dashboard/trend` — time-series aggregated by granularity (week/month/year)
+- `GET /api/dashboard/weekly` — all rows in period range, aggregated in frontend per page
+- `GET /api/dashboard/marca-conserva` — brand+conservation data with normalized fields
+- `GET /api/dashboard/sku` — SKU data with codModelo, marcaNormalizada, conservacionNormalizada
+- `GET /api/dashboard/filters` — all filter options (proveedores, semanas, meses, anios, marcas, conservaciones)
+- `POST /api/dashboard/sync` — imports from Google Sheets CSVs, normalizes data
 
 ### Data Architecture
-Data is stored in PostgreSQL in 3 tables:
-- `dash_semanal_proveedor` — weekly fill rate by provider
-- `dash_marca_conserva` — fill rate by brand and conservation type
-- `dash_sku` — fill rate by SKU
+PostgreSQL with 3 tables:
+- `dash_semanal_proveedor` — weekly fill rate by provider (semana, proveedor, unidades, mes_oc, anio_oc)
+- `dash_marca_conserva` — fill rate by brand (marca_normalizada, conservacion_normalizada)
+- `dash_sku` — fill rate by SKU (sku=cod_modelo, marca_normalizada, conservacion_normalizada)
 
-### Connecting Real Google Sheets Data
-The backend reads from PostgreSQL. To connect your real Google Sheets data:
-1. Export sheets as CSV or use a Google Apps Script Web App endpoint
-2. Parse and insert rows into the 3 tables (matching column names above)
-3. Or add a sync route in `artifacts/api-server/src/routes/` that fetches from your Sheets URL and upserts
+### Data Sources (Google Sheets CSV)
+Configured in `artifacts/api-server/src/config/dataSources.ts`:
+- Semanal Proveedor: 14 weeks of data (2026-W01 to 2026-W14), 2,061 rows
+- Marca Conserva: 382 rows
+- SKU: 3,470 rows
 
 ### Semaphore Rules
 - fill_rate >= 0.90 → green
 - fill_rate >= 0.75 < 0.90 → amber
 - fill_rate < 0.75 → red
 
+### Normalization
+- `MARCA - MARCA` duplicated format → `MARCA` (done in sheetsSync.ts)
+- `mes_oc` and `anio_oc` derived from ISO week string (YYYY-Www) during sync
+- Filter dropdowns filter out empty strings with `.filter(Boolean)`
+
 ## Key Commands
 
 - `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
-
-See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+- `pnpm --filter @workspace/api-spec run generate` — regenerate Zod schemas and React Query hooks from OpenAPI spec
+- `pnpm --filter @workspace/db run db:push` — push schema changes to PostgreSQL
