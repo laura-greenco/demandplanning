@@ -59,17 +59,6 @@ function Sidebar() {
         })}
       </nav>
 
-      <div className="px-4 py-4 border-t border-sidebar-border/60">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-primary/15 flex items-center justify-center text-xs font-bold text-primary">
-            MP
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="text-sm font-semibold text-sidebar-foreground truncate">Matías Paz</span>
-            <span className="text-xs text-muted-foreground">Green&amp;Co HQ</span>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
