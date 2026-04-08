@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useGetSkuData, useGetWeeklyData } from "@workspace/api-client-react";
 import { useFilters } from "@/hooks/use-filters";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -255,6 +255,11 @@ export default function SkuDetail() {
     return 0;
   });
 
+  // Totals over visible (filtered + sorted) rows
+  const totalPedidas = tableData.reduce((s, r) => s + r.unidadesPedidas, 0);
+  const totalRecibidas = tableData.reduce((s, r) => s + r.unidadesRecibidas, 0);
+  const totalFillRate = totalPedidas > 0 ? totalRecibidas / totalPedidas : 0;
+
   const requestSort = (key: string) => {
     setSortConfig((prev) => ({
       key,
@@ -355,6 +360,25 @@ export default function SkuDetail() {
                 </TableRow>
               )}
             </TableBody>
+
+            {tableData.length > 0 && (
+              <TableFooter className="bg-muted/40 border-t-2 border-border">
+                <TableRow className="hover:bg-muted/40">
+                  <TableCell colSpan={5} className="py-3">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Total visible
+                    </span>
+                    <span className="ml-2 text-xs text-muted-foreground font-normal">
+                      ({tableData.length} {tableData.length === 1 ? "SKU" : "SKUs"})
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-sm font-bold">{formatNumber(totalPedidas)}</TableCell>
+                  <TableCell className="text-sm font-bold">{formatNumber(totalRecibidas)}</TableCell>
+                  <TableCell><SemaphoreBadge fillRate={totalFillRate} /></TableCell>
+                  <TableCell />
+                </TableRow>
+              </TableFooter>
+            )}
           </Table>
         </div>
       </Card>

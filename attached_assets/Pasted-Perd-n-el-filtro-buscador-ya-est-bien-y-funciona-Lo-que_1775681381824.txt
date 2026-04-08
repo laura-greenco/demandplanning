@@ -1,0 +1,79 @@
+Perdón, el filtro/buscador ya está bien y funciona.
+
+Lo que quiero ahora es mejorar la vista de **Detalle por SKU** para que, cuando filtro o busco algo, aparezca un **totalizador de lo que se está visualizando**.
+
+## Objetivo
+
+Cuando uso el buscador o cualquier filtro y la tabla muestra un subconjunto de SKUs, quiero ver al pie de la tabla un resumen de ese subconjunto visible.
+
+## Comportamiento esperado
+
+Agregar una fila o bloque de totalización al final de la tabla con los totales de las filas actualmente visibles/filtradas.
+
+## Métricas a mostrar en el totalizador
+
+Quiero que muestre al menos:
+
+* **Unidades pedidas** = suma de `unid_pedidas` visibles
+* **Unidades recibidas** = suma de `unid_recibidas` visibles
+* **Fill rate total del subconjunto visible**
+
+El fill rate del totalizador no debe ser promedio simple de porcentajes.
+Debe calcularse así:
+
+`fill_rate_total = SUM(unidades_recibidas) / SUM(unidades_pedidas)`
+
+## Importante
+
+El totalizador debe responder a:
+
+* búsqueda por texto
+* filtros de proveedor
+* filtros de marca
+* filtros de conservación
+* rango de período
+* cualquier otro filtro activo
+
+O sea, debe resumir exactamente lo que está viendo el usuario en pantalla.
+
+## UX esperada
+
+Opciones aceptables:
+
+* una última fila fija al final de la tabla tipo “Total visible”
+* o un bloque de resumen debajo de la tabla
+
+Texto sugerido:
+
+* `Total visible`
+* `SKUs visibles: X`
+
+Y mostrar:
+
+* unidades pedidas
+* unidades recibidas
+* fill rate
+
+## Reglas de cálculo
+
+* contar solo filas actualmente visibles después de filtros/búsqueda
+* no usar el dataset completo si está filtrado
+* recalcular automáticamente cada vez que cambia la búsqueda o filtros
+
+## Validación
+
+Antes de cerrar, verificá:
+
+* que el total cambie si escribo algo en el buscador
+* que el total cambie si filtro por marca o proveedor
+* que el % totalizador sea ponderado correctamente
+* que no rompa la tabla ni el drill-down existente
+
+## Entregable
+
+Decime:
+
+* qué archivo tocaste
+* dónde calculaste el subtotal de filas visibles
+* cómo calculaste el fill rate ponderado
+* si el totalizador responde a búsqueda + filtros
