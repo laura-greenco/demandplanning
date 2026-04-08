@@ -95,6 +95,8 @@ export type GetTrendDataParams = {
   semana_to?: string;
   granularity?: GetTrendDataGranularity;
   proveedor?: string;
+  marca?: string;
+  conservacion?: string;
 };
 
 export type GetTrendDataGranularity =
@@ -111,6 +113,8 @@ export type GetWeeklyDataParams = {
   semana_to?: string;
   proveedor?: string;
   semana?: string;
+  marca?: string;
+  conservacion?: string;
 };
 
 export type GetMarcaConservaDataParams = {

@@ -59,6 +59,8 @@ export const GetTrendDataQueryParams = zod.object({
     .enum(["week", "month", "year"])
     .default(getTrendDataQueryGranularityDefault),
   proveedor: zod.coerce.string().optional(),
+  marca: zod.coerce.string().optional(),
+  conservacion: zod.coerce.string().optional(),
 });
 
 export const GetTrendDataResponseItem = zod.object({
@@ -77,6 +79,8 @@ export const GetWeeklyDataQueryParams = zod.object({
   semana_to: zod.coerce.string().optional(),
   proveedor: zod.coerce.string().optional(),
   semana: zod.coerce.string().optional(),
+  marca: zod.coerce.string().optional(),
+  conservacion: zod.coerce.string().optional(),
 });
 
 export const GetWeeklyDataResponseItem = zod.object({

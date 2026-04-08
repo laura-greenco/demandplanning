@@ -18,39 +18,32 @@ import {
   GetSkuDataResponse,
   GetFilterOptionsResponse,
 } from "@workspace/api-zod";
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq, gte, lte, inArray } from "drizzle-orm";
 
 const router: IRouter = Router();
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Cross-filter helper: given marca/conservacion, return matching proveedor Set
 // ---------------------------------------------------------------------------
 
-function buildPeriodConditions(
-  table: typeof dashSemanalProveedorTable,
-  semanaFrom?: string,
-  semanaTo?: string
-) {
+async function getMarcaProveedorSet(
+  marca?: string,
+  conservacion?: string
+): Promise<Set<string> | null> {
+  if (!marca && !conservacion) return null;
   const conds = [];
-  if (semanaFrom) conds.push(gte(table.semana, semanaFrom));
-  if (semanaTo) conds.push(lte(table.semana, semanaTo));
-  return conds;
+  if (marca) conds.push(eq(dashMarcaConservaTable.marcaNormalizada, marca));
+  if (conservacion) conds.push(eq(dashMarcaConservaTable.conservacionNormalizada, conservacion));
+  const rows = await db
+    .selectDistinct({ proveedor: dashMarcaConservaTable.proveedor })
+    .from(dashMarcaConservaTable)
+    .where(and(...conds));
+  return new Set(rows.map((r) => r.proveedor).filter(Boolean));
 }
 
-/** Shift a semana range backwards by the same number of weeks (for previous-period comparison). */
-function shiftPeriodBack(semanaFrom: string, semanaTo: string) {
-  const parseWeek = (s: string) => {
-    const [yearStr, wStr] = s.split("-W");
-    return parseInt(yearStr) * 100 + parseInt(wStr);
-  };
-  const weeksFrom = parseIsoWeek(semanaFrom);
-  const weeksTo = parseIsoWeek(semanaTo);
-  const diff = weekDiff(weeksFrom, weeksTo) + 1;
-  return {
-    from: addWeeks(semanaFrom, -diff),
-    to: addWeeks(semanaTo, -diff),
-  };
-}
+// ---------------------------------------------------------------------------
+// Period helpers
+// ---------------------------------------------------------------------------
 
 function parseIsoWeek(semana: string): { year: number; week: number } {
   const m = semana.match(/^(\d{4})-W(\d{2})$/);
@@ -70,6 +63,13 @@ function addWeeks(semana: string, delta: number): string {
   while (totalWeeks <= 0) { y--; totalWeeks += 52; }
   while (totalWeeks > 52) { y++; totalWeeks -= 52; }
   return `${y}-W${totalWeeks.toString().padStart(2, "0")}`;
+}
+
+function shiftPeriodBack(semanaFrom: string, semanaTo: string) {
+  const weeksFrom = parseIsoWeek(semanaFrom);
+  const weeksTo = parseIsoWeek(semanaTo);
+  const diff = weekDiff(weeksFrom, weeksTo) + 1;
+  return { from: addWeeks(semanaFrom, -diff), to: addWeeks(semanaTo, -diff) };
 }
 
 function aggregatePeriod(rows: typeof dashSemanalProveedorTable.$inferSelect[]) {
@@ -95,7 +95,7 @@ router.get("/dashboard/summary", async (req, res): Promise<void> => {
   const parsed = GetDashboardSummaryQueryParams.safeParse(req.query);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
-  const { semana_from, semana_to, comparison_mode, proveedor } = parsed.data;
+  const { semana_from, semana_to, comparison_mode, proveedor, marca, conservacion } = parsed.data;
 
   const allRows = await db.select().from(dashSemanalProveedorTable);
   if (allRows.length === 0) {
@@ -113,12 +113,15 @@ router.get("/dashboard/summary", async (req, res): Promise<void> => {
   const to = semana_to || semanas[semanas.length - 1];
   const ultimaSemana = semanas[semanas.length - 1];
 
+  // Cross-filter by marca/conservacion
+  const marcaSet = await getMarcaProveedorSet(marca, conservacion);
+
   let currentRows = allRows.filter((r) => r.semana >= from && r.semana <= to);
   if (proveedor) currentRows = currentRows.filter((r) => r.proveedor === proveedor);
+  if (marcaSet) currentRows = currentRows.filter((r) => marcaSet.has(r.proveedor));
 
   const { pedidas, recibidas, rechazadas, fillRate, proveedoresActivos, criticos } = aggregatePeriod(currentRows);
 
-  // Get distinct cod_modelo count from SKU table
   const skuRows = await db.selectDistinct({ sku: dashSkuTable.sku }).from(dashSkuTable);
   const codigosModeloActivos = skuRows.length;
 
@@ -130,6 +133,7 @@ router.get("/dashboard/summary", async (req, res): Promise<void> => {
     const prevPeriod = shiftPeriodBack(from, to);
     let prevRows = allRows.filter((r) => r.semana >= prevPeriod.from && r.semana <= prevPeriod.to);
     if (proveedor) prevRows = prevRows.filter((r) => r.proveedor === proveedor);
+    if (marcaSet) prevRows = prevRows.filter((r) => marcaSet.has(r.proveedor));
     const prevAgg = aggregatePeriod(prevRows);
     if (prevAgg.pedidas > 0) {
       fillRateComparativo = prevAgg.fillRate;
@@ -139,20 +143,10 @@ router.get("/dashboard/summary", async (req, res): Promise<void> => {
   }
 
   res.json(GetDashboardSummaryResponse.parse({
-    fillRateTotal: fillRate,
-    fillRateComparativo,
-    deltaAbsoluto,
-    deltaPct,
-    unidadesPedidas: pedidas,
-    unidadesRecibidas: recibidas,
-    unidadesRechazadas: rechazadas,
-    proveedoresActivos,
-    codigosModeloActivos,
-    proveedoresCriticos: criticos,
-    ultimaSemana,
-    periodoFrom: from,
-    periodoTo: to,
-    comparisonMode: comparison_mode ?? "none",
+    fillRateTotal: fillRate, fillRateComparativo, deltaAbsoluto, deltaPct,
+    unidadesPedidas: pedidas, unidadesRecibidas: recibidas, unidadesRechazadas: rechazadas,
+    proveedoresActivos, codigosModeloActivos, proveedoresCriticos: criticos,
+    ultimaSemana, periodoFrom: from, periodoTo: to, comparisonMode: comparison_mode ?? "none",
   }));
 });
 
@@ -164,10 +158,18 @@ router.get("/dashboard/trend", async (req, res): Promise<void> => {
   const parsed = GetTrendDataQueryParams.safeParse(req.query);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
-  const { semana_from, semana_to, granularity, proveedor } = parsed.data;
+  const { semana_from, semana_to, granularity, proveedor, marca, conservacion } = parsed.data;
 
-  const conds = buildPeriodConditions(dashSemanalProveedorTable, semana_from, semana_to);
+  // Cross-filter
+  const marcaSet = await getMarcaProveedorSet(marca, conservacion);
+
+  const conds = [];
+  if (semana_from) conds.push(gte(dashSemanalProveedorTable.semana, semana_from));
+  if (semana_to) conds.push(lte(dashSemanalProveedorTable.semana, semana_to));
   if (proveedor) conds.push(eq(dashSemanalProveedorTable.proveedor, proveedor));
+  if (marcaSet && marcaSet.size > 0) {
+    conds.push(inArray(dashSemanalProveedorTable.proveedor, [...marcaSet]));
+  }
 
   const rows = conds.length > 0
     ? await db.select().from(dashSemanalProveedorTable).where(and(...conds))
@@ -178,7 +180,7 @@ router.get("/dashboard/trend", async (req, res): Promise<void> => {
   for (const r of rows) {
     let key: string;
     if (granularity === "year") key = r.anioOc || r.semana.slice(0, 4);
-    else if (granularity === "month") key = r.mesOc || r.semana.slice(0, 7);
+    else if (granularity === "month") key = r.mesOc || `${r.semana.slice(0, 4)}-${r.semana.slice(6)}`;
     else key = r.semana;
 
     if (!grouped[key]) grouped[key] = { pedidas: 0, recibidas: 0 };
@@ -206,13 +208,19 @@ router.get("/dashboard/weekly", async (req, res): Promise<void> => {
   const parsed = GetWeeklyDataQueryParams.safeParse(req.query);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
-  const { proveedor, semana, semana_from, semana_to } = parsed.data;
+  const { proveedor, semana, semana_from, semana_to, marca, conservacion } = parsed.data;
+
+  // Cross-filter
+  const marcaSet = await getMarcaProveedorSet(marca, conservacion);
 
   const conditions = [];
   if (proveedor) conditions.push(eq(dashSemanalProveedorTable.proveedor, proveedor));
   if (semana) conditions.push(eq(dashSemanalProveedorTable.semana, semana));
   if (semana_from) conditions.push(gte(dashSemanalProveedorTable.semana, semana_from));
   if (semana_to) conditions.push(lte(dashSemanalProveedorTable.semana, semana_to));
+  if (marcaSet && marcaSet.size > 0) {
+    conditions.push(inArray(dashSemanalProveedorTable.proveedor, [...marcaSet]));
+  }
 
   const rows = conditions.length > 0
     ? await db.select().from(dashSemanalProveedorTable).where(and(...conditions)).orderBy(dashSemanalProveedorTable.semana)
@@ -304,5 +312,9 @@ router.get("/dashboard/filters", async (req, res): Promise<void> => {
 
   res.json(GetFilterOptionsResponse.parse({ proveedores, semanas, meses, anios, marcas, conservaciones }));
 });
+
+// ---------------------------------------------------------------------------
+// POST /dashboard/sync
+// ---------------------------------------------------------------------------
 
 export default router;

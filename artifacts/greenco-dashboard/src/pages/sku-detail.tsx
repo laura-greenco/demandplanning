@@ -1,15 +1,25 @@
 import { useState } from "react";
-import { useGetSkuData } from "@workspace/api-client-react";
+import { useGetSkuData, useGetWeeklyData } from "@workspace/api-client-react";
 import { useFilters } from "@/hooks/use-filters";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Badge } from "@/components/ui/badge";
 import { SemaphoreBadge } from "@/components/semaphore-badge";
-import { formatNumber } from "@/lib/formatters";
-import { Search, ArrowUpDown } from "lucide-react";
+import { formatNumber, formatPercent } from "@/lib/formatters";
+import { isoWeekToRange, weekAxisLabel } from "@/lib/week-dates";
+import { Search, ArrowUpDown, TrendingUp, Package, ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import {
+  LineChart, Line, XAxis, YAxis, CartesianGrid,
+  Tooltip as RechartsTooltip, ResponsiveContainer, ReferenceLine,
+} from "recharts";
+
+// ---------------------------------------------------------------------------
+// Conservation badge colors
+// ---------------------------------------------------------------------------
 
 const conservacionColor: Record<string, string> = {
   Refrigerado: "bg-blue-50 text-blue-700 border-blue-200",
@@ -19,13 +29,157 @@ const conservacionColor: Record<string, string> = {
 };
 
 function getConservacionColor(c: string): string {
-  const key = Object.keys(conservacionColor).find((k) => c.toLowerCase().includes(k.toLowerCase()));
+  const key = Object.keys(conservacionColor).find((k) => c?.toLowerCase().includes(k.toLowerCase()));
   return key ? conservacionColor[key] : "bg-muted text-muted-foreground border-border";
 }
+
+// ---------------------------------------------------------------------------
+// SKU Evolution Panel
+// ---------------------------------------------------------------------------
+
+type SkuRow = {
+  codModelo: string;
+  descripcion: string;
+  proveedor: string;
+  marcaNormalizada: string;
+  conservacionNormalizada: string;
+  unidadesPedidas: number;
+  unidadesRecibidas: number;
+  fillRate: number;
+};
+
+function TrendTooltip({ active, payload }: any) {
+  if (!active || !payload?.length) return null;
+  const d = payload[0].payload;
+  const weekRange = isoWeekToRange(d.semana);
+  return (
+    <div className="rounded-lg border border-border bg-card px-4 py-3 shadow-lg text-xs space-y-1.5">
+      <p className="font-bold">{d.semana}</p>
+      {weekRange && <p className="text-muted-foreground">{weekRange.rangeLabel}</p>}
+      <div className="border-t border-border pt-1.5 space-y-1">
+        <p className="flex justify-between gap-6"><span className="text-muted-foreground">Fill Rate</span><span className="font-bold">{formatPercent(d.fillRate)}</span></p>
+        <p className="flex justify-between gap-6"><span className="text-muted-foreground">Pedidas</span><span>{formatNumber(d.unidadesPedidas)}</span></p>
+        <p className="flex justify-between gap-6"><span className="text-muted-foreground">Recibidas</span><span>{formatNumber(d.unidadesRecibidas)}</span></p>
+      </div>
+    </div>
+  );
+}
+
+function SkuEvolutionPanel({ sku, onClose, semanaFrom, semanaTo }: {
+  sku: SkuRow; onClose: () => void; semanaFrom?: string; semanaTo?: string;
+}) {
+  const { data: weeklyData, isLoading } = useGetWeeklyData({
+    proveedor: sku.proveedor,
+    semana_from: semanaFrom || undefined,
+    semana_to: semanaTo || undefined,
+  });
+
+  const chartData = (weeklyData ?? []).map((r) => ({
+    semana: r.semana,
+    fillRate: r.fillRate,
+    unidadesPedidas: r.unidadesPedidas,
+    unidadesRecibidas: r.unidadesRecibidas,
+  }));
+
+  return (
+    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <SheetContent side="right" className="w-[600px] sm:max-w-[600px] overflow-y-auto">
+        <SheetHeader className="mb-6">
+          <SheetTitle className="flex flex-col gap-1">
+            <span className="font-mono text-sm text-muted-foreground">{sku.codModelo}</span>
+            <span className="text-base font-bold leading-snug">{sku.descripcion}</span>
+          </SheetTitle>
+        </SheetHeader>
+
+        {/* SKU info */}
+        <div className="grid grid-cols-2 gap-3 mb-6">
+          {[
+            { label: "Proveedor", value: sku.proveedor },
+            { label: "Marca", value: sku.marcaNormalizada },
+            { label: "Conservación", value: sku.conservacionNormalizada, isConservacion: true },
+            { label: "Fill Rate Total", value: formatPercent(sku.fillRate), isFillRate: true, fillRate: sku.fillRate },
+          ].map((item, i) => (
+            <div key={i} className="bg-muted/30 rounded-lg p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">{item.label}</p>
+              {item.isConservacion ? (
+                <Badge variant="outline" className={`font-normal text-xs ${getConservacionColor(item.value)}`}>{item.value}</Badge>
+              ) : item.isFillRate ? (
+                <SemaphoreBadge fillRate={item.fillRate!} />
+              ) : (
+                <p className="text-sm font-semibold">{item.value}</p>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* Totals */}
+        <div className="grid grid-cols-2 gap-3 mb-6">
+          <div className="border rounded-lg p-3 flex items-center gap-3">
+            <Package className="w-4 h-4 text-muted-foreground shrink-0" />
+            <div>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-semibold">Unid. pedidas</p>
+              <p className="text-lg font-bold">{formatNumber(sku.unidadesPedidas)}</p>
+            </div>
+          </div>
+          <div className="border rounded-lg p-3 flex items-center gap-3">
+            <TrendingUp className="w-4 h-4 text-muted-foreground shrink-0" />
+            <div>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-semibold">Unid. recibidas</p>
+              <p className="text-lg font-bold">{formatNumber(sku.unidadesRecibidas)}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Weekly evolution chart for the proveedor */}
+        <div className="mb-2">
+          <p className="text-sm font-semibold mb-1">Evolución semanal del proveedor</p>
+          <p className="text-xs text-muted-foreground mb-4">Fill rate semanal de <span className="font-medium">{sku.proveedor}</span></p>
+        </div>
+
+        {isLoading ? (
+          <Skeleton className="h-56 w-full" />
+        ) : (
+          <div className="h-56">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--muted))" />
+                <ReferenceLine y={0.9} stroke="#166534" strokeDasharray="4 4" strokeOpacity={0.5} />
+                <ReferenceLine y={0.75} stroke="#d97706" strokeDasharray="4 4" strokeOpacity={0.5} />
+                <XAxis
+                  dataKey="semana"
+                  tickFormatter={weekAxisLabel}
+                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 9 }}
+                  tickLine={false} axisLine={false} dy={6}
+                />
+                <YAxis
+                  tickFormatter={(v) => `${(v * 100).toFixed(0)}%`}
+                  domain={[0, 1]}
+                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }}
+                  tickLine={false} axisLine={false}
+                />
+                <RechartsTooltip content={<TrendTooltip />} />
+                <Line
+                  type="monotone" dataKey="fillRate" stroke="hsl(var(--primary))"
+                  strokeWidth={2} dot={{ r: 3, fill: "hsl(var(--primary))", strokeWidth: 0 }}
+                  activeDot={{ r: 5 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// SKU Detail page
+// ---------------------------------------------------------------------------
 
 export default function SkuDetail() {
   const { filters } = useFilters();
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectedSku, setSelectedSku] = useState<SkuRow | null>(null);
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: "asc" | "desc" }>({
     key: "fillRate",
     direction: "asc",
@@ -46,7 +200,16 @@ export default function SkuDetail() {
     );
   }
 
-  let tableData = [...(data ?? [])];
+  let tableData: SkuRow[] = (data ?? []).map((r) => ({
+    codModelo: r.codModelo,
+    descripcion: r.descripcion,
+    proveedor: r.proveedor,
+    marcaNormalizada: r.marcaNormalizada,
+    conservacionNormalizada: r.conservacionNormalizada,
+    unidadesPedidas: r.unidadesPedidas,
+    unidadesRecibidas: r.unidadesRecibidas,
+    fillRate: r.fillRate,
+  }));
 
   if (searchTerm) {
     const term = searchTerm.toLowerCase();
@@ -60,8 +223,8 @@ export default function SkuDetail() {
   }
 
   tableData.sort((a, b) => {
-    const aVal = a[sortConfig.key as keyof typeof a];
-    const bVal = b[sortConfig.key as keyof typeof b];
+    const aVal = a[sortConfig.key as keyof SkuRow];
+    const bVal = b[sortConfig.key as keyof SkuRow];
     if (aVal < bVal) return sortConfig.direction === "asc" ? -1 : 1;
     if (aVal > bVal) return sortConfig.direction === "asc" ? 1 : -1;
     return 0;
@@ -91,9 +254,17 @@ export default function SkuDetail() {
       <div>
         <h2 className="text-2xl font-bold tracking-tight">Detalle por Código Modelo</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Vista granular por artículo para análisis y negociación con proveedores.
+          Vista granular por artículo. <span className="text-primary font-medium">Hacé click en una fila para ver su evolución temporal.</span>
         </p>
       </div>
+
+      {filters.marca && (
+        <div className="flex items-center gap-2 text-sm text-primary bg-primary/5 border border-primary/20 rounded-lg px-4 py-2.5">
+          <span className="font-semibold">Marca:</span>
+          <span>{filters.marca}</span>
+          <span className="text-muted-foreground ml-1">— mostrando {tableData.length} códigos modelo</span>
+        </div>
+      )}
 
       <Card className="shadow-sm overflow-hidden">
         <div className="px-5 py-3.5 border-b border-border bg-muted/20 flex items-center justify-between">
@@ -122,35 +293,38 @@ export default function SkuDetail() {
                 <SortHeader label="Unid. Pedidas" sortKey="unidadesPedidas" />
                 <SortHeader label="Unid. Recibidas" sortKey="unidadesRecibidas" />
                 <SortHeader label="Fill Rate" sortKey="fillRate" />
+                <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
               {tableData.map((row, i) => (
-                <TableRow key={i} className="hover:bg-muted/20 transition-colors">
+                <TableRow
+                  key={i}
+                  className="hover:bg-primary/5 cursor-pointer transition-colors group"
+                  onClick={() => setSelectedSku(row)}
+                >
                   <TableCell className="font-mono text-xs text-muted-foreground">{row.codModelo}</TableCell>
                   <TableCell>
-                    <span className="text-sm font-medium truncate max-w-[200px] block" title={row.descripcion}>
-                      {row.descripcion}
-                    </span>
+                    <span className="text-sm font-medium truncate max-w-[180px] block" title={row.descripcion}>{row.descripcion}</span>
                   </TableCell>
                   <TableCell className="text-sm">{row.proveedor}</TableCell>
-                  <TableCell className="text-sm">{row.marcaNormalizada}</TableCell>
+                  <TableCell className="text-sm font-medium">{row.marcaNormalizada}</TableCell>
                   <TableCell>
-                    <Badge
-                      variant="outline"
-                      className={`font-normal text-xs ${getConservacionColor(row.conservacionNormalizada)}`}
-                    >
+                    <Badge variant="outline" className={`font-normal text-xs ${getConservacionColor(row.conservacionNormalizada)}`}>
                       {row.conservacionNormalizada}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-sm">{formatNumber(row.unidadesPedidas)}</TableCell>
                   <TableCell className="text-sm">{formatNumber(row.unidadesRecibidas)}</TableCell>
                   <TableCell><SemaphoreBadge fillRate={row.fillRate} /></TableCell>
+                  <TableCell>
+                    <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+                  </TableCell>
                 </TableRow>
               ))}
               {tableData.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-12 text-sm text-muted-foreground">
+                  <TableCell colSpan={9} className="text-center py-12 text-sm text-muted-foreground">
                     No se encontraron artículos con los filtros seleccionados.
                   </TableCell>
                 </TableRow>
@@ -159,6 +333,15 @@ export default function SkuDetail() {
           </Table>
         </div>
       </Card>
+
+      {selectedSku && (
+        <SkuEvolutionPanel
+          sku={selectedSku}
+          onClose={() => setSelectedSku(null)}
+          semanaFrom={filters.semanaFrom || undefined}
+          semanaTo={filters.semanaTo || undefined}
+        />
+      )}
     </div>
   );
 }

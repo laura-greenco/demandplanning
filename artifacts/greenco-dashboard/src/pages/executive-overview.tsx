@@ -3,70 +3,89 @@ import {
   useGetDashboardSummary,
   useGetTrendData,
   useGetWeeklyData,
-  useGetSkuData,
 } from "@workspace/api-client-react";
 import { useFilters } from "@/hooks/use-filters";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatNumber, formatPercent } from "@/lib/formatters";
+import { isoWeekToRange, weekAxisLabel } from "@/lib/week-dates";
 import {
   TrendingUp, TrendingDown, Package, CheckCircle2, Users,
   AlertTriangle, Minus, ArrowRight, Boxes,
 } from "lucide-react";
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
-  ResponsiveContainer, ReferenceLine,
+  LineChart, Line, XAxis, YAxis, CartesianGrid,
+  Tooltip as RechartsTooltip, ResponsiveContainer, ReferenceLine,
 } from "recharts";
 import { SemaphoreBadge } from "@/components/semaphore-badge";
+
+// ---------------------------------------------------------------------------
+// Trend chart custom tooltip
+// ---------------------------------------------------------------------------
+
+function TrendTooltip({ active, payload, granularity }: any) {
+  if (!active || !payload?.length) return null;
+  const d = payload[0].payload;
+  const weekRange = granularity === "week" ? isoWeekToRange(d.periodo) : null;
+
+  return (
+    <div className="rounded-lg border border-border bg-card px-4 py-3 shadow-lg text-xs space-y-1.5">
+      <p className="font-bold text-foreground">{d.periodo}</p>
+      {weekRange && (
+        <p className="text-muted-foreground">{weekRange.rangeLabel}</p>
+      )}
+      <div className="border-t border-border pt-1.5 space-y-1">
+        <p className="flex justify-between gap-8">
+          <span className="text-muted-foreground">Fill Rate</span>
+          <span className="font-bold text-foreground">{formatPercent(d.fillRate)}</span>
+        </p>
+        <p className="flex justify-between gap-8">
+          <span className="text-muted-foreground">Unid. pedidas</span>
+          <span className="font-semibold">{formatNumber(d.unidadesPedidas)}</span>
+        </p>
+        <p className="flex justify-between gap-8">
+          <span className="text-muted-foreground">Unid. recibidas</span>
+          <span className="font-semibold">{formatNumber(d.unidadesRecibidas)}</span>
+        </p>
+      </div>
+    </div>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // KPI Card
 // ---------------------------------------------------------------------------
 
 function KPICard({
-  title, value, previousValue, delta, deltaPct, isPercent = false, icon: Icon,
+  title, value, delta, deltaPct, isPercent = false, icon: Icon,
   highlight = false, onClick,
 }: {
-  title: string;
-  value: number;
-  previousValue?: number | null;
-  delta?: number | null;
-  deltaPct?: number | null;
-  isPercent?: boolean;
-  icon: React.ElementType;
-  highlight?: boolean;
-  onClick?: () => void;
+  title: string; value: number; delta?: number | null; deltaPct?: number | null;
+  isPercent?: boolean; icon: React.ElementType; highlight?: boolean; onClick?: () => void;
 }) {
   const formattedValue = isPercent ? formatPercent(value) : formatNumber(value);
   const hasDelta = delta != null && !isNaN(delta);
   const isPositive = hasDelta && delta! > 0;
   const noChange = hasDelta && Math.abs(delta!) < 0.001;
 
-  const base = "shadow-sm transition-all";
-  const interactive = onClick ? "cursor-pointer hover:shadow-md hover:scale-[1.01]" : "";
-  const highlightClass = highlight ? "border-red-200 bg-red-50/60" : "";
-
   return (
-    <Card className={`${base} ${interactive} ${highlightClass}`} onClick={onClick}>
+    <Card
+      className={`shadow-sm transition-all ${onClick ? "cursor-pointer hover:shadow-md hover:scale-[1.01]" : ""} ${highlight ? "border-red-200 bg-red-50/60" : ""}`}
+      onClick={onClick}
+    >
       <CardContent className="p-6">
         <div className="flex justify-between items-start mb-4">
-          <p className={`text-xs font-semibold uppercase tracking-wide ${highlight ? "text-red-700/80" : "text-muted-foreground"}`}>
-            {title}
-          </p>
+          <p className={`text-xs font-semibold uppercase tracking-wide ${highlight ? "text-red-700/80" : "text-muted-foreground"}`}>{title}</p>
           <div className={`p-2 rounded-md ${highlight ? "bg-red-100" : "bg-muted/50"}`}>
             <Icon className={`w-4 h-4 ${highlight ? "text-red-600" : "text-muted-foreground"}`} />
           </div>
         </div>
-        <p className={`text-4xl font-bold tracking-tight ${highlight ? "text-red-700" : ""}`}>
-          {formattedValue}
-        </p>
+        <p className={`text-4xl font-bold tracking-tight ${highlight ? "text-red-700" : ""}`}>{formattedValue}</p>
         <div className="mt-3 flex items-center text-xs">
           {!hasDelta ? (
             <span className="text-muted-foreground">—</span>
           ) : noChange ? (
-            <span className="flex items-center text-muted-foreground gap-1">
-              <Minus className="w-3 h-3" /> Sin cambio vs período anterior
-            </span>
+            <span className="flex items-center text-muted-foreground gap-1"><Minus className="w-3 h-3" /> Sin cambio</span>
           ) : (
             <>
               <span className={`flex items-center font-semibold gap-0.5 ${isPositive ? "text-green-700" : "text-red-600"}`}>
@@ -99,25 +118,19 @@ function InsightsStrip({ summary }: { summary: any }) {
   const items = [
     {
       label: "Fill rate del período",
-      value: `${formatPercent(summary.fillRateTotal)}`,
+      value: formatPercent(summary.fillRateTotal),
       status: summary.fillRateTotal >= 0.9 ? "good" : summary.fillRateTotal >= 0.75 ? "warn" : "bad",
       icon: CheckCircle2,
     },
     ...(hasDelta ? [{
       label: "Variación vs período anterior",
-      value: deltaUp
-        ? `+${(summary.deltaAbsoluto * 100).toFixed(1)} pp`
-        : deltaDown
-        ? `${(summary.deltaAbsoluto * 100).toFixed(1)} pp`
-        : "Sin cambio",
+      value: deltaUp ? `+${(summary.deltaAbsoluto * 100).toFixed(1)} pp` : deltaDown ? `${(summary.deltaAbsoluto * 100).toFixed(1)} pp` : "Sin cambio",
       status: deltaUp ? "good" : deltaDown ? "bad" : "neutral" as const,
       icon: deltaUp ? TrendingUp : deltaDown ? TrendingDown : Minus,
     }] : []),
     {
       label: "Proveedores críticos",
-      value: summary.proveedoresCriticos > 0
-        ? `${summary.proveedoresCriticos} con fill rate < 75%`
-        : "Sin proveedores críticos",
+      value: summary.proveedoresCriticos > 0 ? `${summary.proveedoresCriticos} con fill rate < 75%` : "Sin proveedores críticos",
       status: summary.proveedoresCriticos > 0 ? "bad" : "good" as const,
       icon: AlertTriangle,
     },
@@ -169,6 +182,8 @@ export default function ExecutiveOverview() {
     semana_from: filters.semanaFrom || undefined,
     semana_to: filters.semanaTo || undefined,
     proveedor: filters.proveedor || undefined,
+    marca: filters.marca || undefined,
+    conservacion: filters.conservacion || undefined,
   };
 
   const { data: summary, isLoading: isSummaryLoading } = useGetDashboardSummary({
@@ -192,10 +207,10 @@ export default function ExecutiveOverview() {
       <div className="space-y-8">
         <Skeleton className="h-8 w-72" />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-36 w-full" />)}
+          {[1,2,3,4].map((i) => <Skeleton key={i} className="h-36 w-full" />)}
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+          {[1,2,3,4].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Skeleton className="h-80 w-full" />
@@ -205,7 +220,7 @@ export default function ExecutiveOverview() {
     );
   }
 
-  // Provider ranking from weekly data aggregated over period
+  // Provider ranking
   const providerMap: Record<string, { pedidas: number; recibidas: number }> = {};
   for (const r of weeklyData ?? []) {
     if (!providerMap[r.proveedor]) providerMap[r.proveedor] = { pedidas: 0, recibidas: 0 };
@@ -223,24 +238,44 @@ export default function ExecutiveOverview() {
 
   const getBarColor = (fr: number) => fr < 0.75 ? "#dc2626" : fr < 0.9 ? "#d97706" : "#166534";
 
-  const periodoLabel = summary
-    ? `${summary.periodoFrom || "inicio"} → ${summary.periodoTo || "fin"}`
-    : "";
+  const granularityLabel = filters.granularity === "week" ? "por semana" : filters.granularity === "month" ? "por mes" : "por año";
+
+  // Period header with week date ranges
+  let periodoLabel = "";
+  if (summary) {
+    const from = summary.periodoFrom;
+    const to = summary.periodoTo;
+    if (filters.granularity === "week") {
+      const fromRange = isoWeekToRange(from);
+      const toRange = isoWeekToRange(to);
+      if (fromRange && toRange) {
+        periodoLabel = `${from} (${fromRange.rangeLabel}) → ${to} (${toRange.rangeLabel})`;
+      } else {
+        periodoLabel = `${from} → ${to}`;
+      }
+    } else {
+      periodoLabel = `${from} → ${to}`;
+    }
+  }
+
+  // X-axis tick formatter
+  const xAxisFormatter = (value: string) => {
+    if (filters.granularity === "week") return weekAxisLabel(value);
+    return value;
+  };
 
   return (
     <div className="space-y-8">
       <div className="flex items-end justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Resumen Ejecutivo</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Fill rate general de proveedores Green&amp;Co
-          </p>
+          <p className="text-sm text-muted-foreground mt-1">Fill rate general de proveedores Green&amp;Co</p>
         </div>
         {summary && (
-          <div className="text-xs text-muted-foreground text-right">
-            <span className="font-bold text-foreground">{periodoLabel}</span>
+          <div className="text-xs text-muted-foreground text-right max-w-lg">
+            <span className="font-bold text-foreground text-[11px]">{periodoLabel}</span>
             {summary.comparisonMode !== "none" && (
-              <span className="ml-2 text-muted-foreground">· comparando con período anterior</span>
+              <span className="ml-2">· comparando con período anterior</span>
             )}
           </div>
         )}
@@ -248,32 +283,12 @@ export default function ExecutiveOverview() {
 
       {summary && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <KPICard title="Fill Rate Total" value={summary.fillRateTotal} delta={summary.deltaAbsoluto} deltaPct={summary.deltaPct} isPercent icon={CheckCircle2} />
+          <KPICard title="Unidades Pedidas" value={summary.unidadesPedidas} icon={Package} />
+          <KPICard title="Proveedores Activos" value={summary.proveedoresActivos} icon={Users} />
           <KPICard
-            title="Fill Rate Total"
-            value={summary.fillRateTotal}
-            delta={summary.deltaAbsoluto ?? undefined}
-            deltaPct={summary.deltaPct ?? undefined}
-            isPercent
-            icon={CheckCircle2}
-          />
-          <KPICard
-            title="Unidades Pedidas"
-            value={summary.unidadesPedidas}
-            icon={Package}
-          />
-          <KPICard
-            title="Proveedores Activos"
-            value={summary.proveedoresActivos}
-            icon={Users}
-          />
-          <KPICard
-            title="Proveedores Críticos"
-            value={summary.proveedoresCriticos}
-            icon={AlertTriangle}
-            highlight
-            onClick={summary.proveedoresCriticos > 0
-              ? () => setLocation("/proveedores")
-              : undefined}
+            title="Proveedores Críticos" value={summary.proveedoresCriticos} icon={AlertTriangle}
+            highlight onClick={summary.proveedoresCriticos > 0 ? () => setLocation("/proveedores") : undefined}
           />
         </div>
       )}
@@ -286,9 +301,7 @@ export default function ExecutiveOverview() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               Evolución de Fill Rate
-              <span className="ml-2 font-normal text-xs normal-case capitalize">
-                ({filters.granularity === "week" ? "por semana" : filters.granularity === "month" ? "por mes" : "por año"})
-              </span>
+              <span className="ml-2 font-normal text-xs normal-case">({granularityLabel})</span>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -300,28 +313,20 @@ export default function ExecutiveOverview() {
                   <ReferenceLine y={0.75} stroke="#d97706" strokeDasharray="4 4" strokeOpacity={0.5} />
                   <XAxis
                     dataKey="periodo"
+                    tickFormatter={xAxisFormatter}
                     tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }}
-                    tickLine={false}
-                    axisLine={false}
-                    dy={8}
+                    tickLine={false} axisLine={false} dy={8}
                   />
                   <YAxis
                     tickFormatter={(v) => `${(v * 100).toFixed(0)}%`}
                     domain={[0, 1]}
                     tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
-                    tickLine={false}
-                    axisLine={false}
+                    tickLine={false} axisLine={false}
                   />
-                  <RechartsTooltip
-                    formatter={(value: number) => [formatPercent(value), "Fill Rate"]}
-                    contentStyle={{ borderRadius: "8px", border: "1px solid hsl(var(--border))", fontSize: "12px" }}
-                  />
+                  <RechartsTooltip content={<TrendTooltip granularity={filters.granularity} />} />
                   <Line
-                    type="monotone"
-                    dataKey="fillRate"
-                    stroke="hsl(var(--primary))"
-                    strokeWidth={2.5}
-                    dot={{ r: 4, fill: "hsl(var(--primary))", strokeWidth: 0 }}
+                    type="monotone" dataKey="fillRate" stroke="hsl(var(--primary))"
+                    strokeWidth={2.5} dot={{ r: 4, fill: "hsl(var(--primary))", strokeWidth: 0 }}
                     activeDot={{ r: 6 }}
                   />
                 </LineChart>
@@ -349,17 +354,10 @@ export default function ExecutiveOverview() {
                   </div>
                   <div className="flex-1 relative h-6">
                     <div className="absolute inset-y-0 left-0 right-0 bg-muted/30 rounded-full" />
-                    <div
-                      className="absolute inset-y-0 left-0 rounded-full"
-                      style={{ width: `${entry.fillRate * 100}%`, backgroundColor: getBarColor(entry.fillRate), opacity: 0.85 }}
-                    />
+                    <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${entry.fillRate * 100}%`, backgroundColor: getBarColor(entry.fillRate), opacity: 0.85 }} />
                   </div>
-                  <div className="w-16 shrink-0">
-                    <SemaphoreBadge fillRate={entry.fillRate} />
-                  </div>
-                  <div className="w-20 shrink-0 text-right text-xs text-muted-foreground">
-                    {formatNumber(entry.unidadesPedidas)} ped.
-                  </div>
+                  <div className="w-16 shrink-0"><SemaphoreBadge fillRate={entry.fillRate} /></div>
+                  <div className="w-20 shrink-0 text-right text-xs text-muted-foreground">{formatNumber(entry.unidadesPedidas)} ped.</div>
                 </div>
               ))}
             </div>

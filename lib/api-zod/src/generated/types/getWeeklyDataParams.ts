@@ -11,4 +11,6 @@ export type GetWeeklyDataParams = {
   semana_to?: string;
   proveedor?: string;
   semana?: string;
+  marca?: string;
+  conservacion?: string;
 };

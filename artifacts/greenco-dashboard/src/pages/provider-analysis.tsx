@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SemaphoreBadge } from "@/components/semaphore-badge";
-import { formatNumber, formatPercent } from "@/lib/formatters";
+import { formatNumber } from "@/lib/formatters";
 import { Search, ArrowUpDown } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ export default function ProviderAnalysis() {
     semana_from: filters.semanaFrom || undefined,
     semana_to: filters.semanaTo || undefined,
     proveedor: filters.proveedor || undefined,
+    marca: filters.marca || undefined,
+    conservacion: filters.conservacion || undefined,
   });
 
   if (isLoading) {
@@ -33,7 +35,7 @@ export default function ProviderAnalysis() {
     );
   }
 
-  // Aggregate per provider over the full period
+  // Aggregate per provider
   const providerMap: Record<string, { pedidas: number; recibidas: number; rechazadas: number }> = {};
   for (const row of data ?? []) {
     if (!providerMap[row.proveedor]) providerMap[row.proveedor] = { pedidas: 0, recibidas: 0, rechazadas: 0 };
@@ -93,6 +95,7 @@ export default function ProviderAnalysis() {
         <h2 className="text-2xl font-bold tracking-tight">Análisis por Proveedor</h2>
         <p className="text-sm text-muted-foreground mt-1">
           Fill rate acumulado por proveedor · <span className="font-semibold">{periodoLabel}</span>
+          {filters.marca && <span className="text-primary ml-2">· Marca: {filters.marca}</span>}
         </p>
       </div>
 

@@ -90,6 +90,14 @@ paths:
           in: query
           schema:
             type: string
+        - name: marca
+          in: query
+          schema:
+            type: string
+        - name: conservacion
+          in: query
+          schema:
+            type: string
       responses:
         "200":
           description: Trend data
@@ -119,6 +127,14 @@ paths:
           schema:
             type: string
         - name: semana
+          in: query
+          schema:
+            type: string
+        - name: marca
+          in: query
+          schema:
+            type: string
+        - name: conservacion
           in: query
           schema:
             type: string

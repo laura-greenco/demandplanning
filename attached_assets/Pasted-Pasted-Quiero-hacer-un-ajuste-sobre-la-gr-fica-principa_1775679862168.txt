@@ -1,0 +1,97 @@
+Pasted-Quiero-hacer-un-ajuste-sobre-la-gr-fica-principal-de-ev_1775669579521.txt
+Quiero hacer un ajuste sobre la gráfica principal de evolución de fill rate.
+
+## Problema actual
+
+Hoy la gráfica de evolución está fija por semana (por ejemplo: “Evolución de fill rate (por semana)”).
+
+Pero ya tengo un selector arriba que dice “Ver por: Semana / Mes / Año”, y la gráfica no está respondiendo a eso.
+
+## Objetivo
+
+Quiero que la gráfica de evolución de fill rate sea **dinámica según la granularidad seleccionada**.
+
+## Comportamiento esperado
+
+### 1) Granularidad dinámica
+
+La gráfica debe cambiar según el valor seleccionado en `ver_por`:
+
+* Si `ver_por = week` → agrupar por `semana_oc`
+* Si `ver_por = month` → agrupar por `mes_oc`
+* Si `ver_por = year` → agrupar por `anio_oc`
+
+### 2) Métrica
+
+Siempre calcular:
+
+`fill_rate = SUM(cantidad_recibida) / SUM(cantidad_pedida)`
+
+sobre cada bucket (semana, mes o año).
+
+### 3) Eje X
+
+El eje X debe mostrar:
+
+* semanas → `YYYY-W##` (idealmente con rango de fechas en tooltip)
+* meses → `YYYY-MM`
+* años → `YYYY`
+
+### 4) Título dinámico
+
+El título de la gráfica debe cambiar automáticamente:
+
+* “Evolución de Fill Rate (por semana)”
+* “Evolución de Fill Rate (por mes)”
+* “Evolución de Fill Rate (por año)”
+
+### 5) Tooltip enriquecido
+
+En el tooltip quiero ver:
+
+* período (semana / mes / año)
+* unidades pedidas
+* unidades recibidas
+* fill rate
+
+Y si es semanal:
+
+* agregar rango de fechas de esa semana (inicio y fin)
+
+### 6) Respetar filtros actuales
+
+La gráfica debe respetar todos los filtros:
+
+* date_from / date_to
+* proveedor
+* marca_normalizada
+* conservación
+* (y en el futuro cod_modelo)
+
+### 7) No romper lo existente
+
+No quiero que se rompa la lógica actual:
+
+* si hoy funciona para semana, mantener ese comportamiento como base
+* solo generalizar para month y year
+
+## Implementación esperada
+
+Quiero que revises:
+
+* dónde se construye la serie temporal actual
+* dónde se usa `semana_oc`
+
+Y lo refactorices para:
+
+* usar una función tipo `groupByPeriod(data, ver_por)`
+* que devuelva la serie agregada según week / month / year
+
+## Entregable
+
+Decime:
+
+* qué archivo cambiaste
+* cómo resolviste el group by dinámico
+* cómo conectaste el selector “Ver por” con la gráfica
+* cómo manejaste el tooltip y el título dinámico
