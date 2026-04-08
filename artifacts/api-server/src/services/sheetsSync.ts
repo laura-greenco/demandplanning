@@ -1,4 +1,4 @@
-import { db, dashSemanalProveedorTable, dashMarcaConservaTable, dashSkuTable } from "@workspace/db";
+import { db, dashSemanalProveedorTable, dashMarcaConservaTable, dashSkuTable, dashOcDetalleTable } from "@workspace/db";
 import { DATA_SOURCES } from "../config/dataSources";
 
 // ---------------------------------------------------------------------------
@@ -213,22 +213,118 @@ export async function syncSku(): Promise<{ inserted: number }> {
   return { inserted: records.length };
 }
 
+// ---------------------------------------------------------------------------
+// OC Detalle sync
+// ---------------------------------------------------------------------------
+
+/**
+ * Parse a date string to YYYY-MM-DD.
+ * Handles both "DD/MM/YYYY" and "YYYY-MM-DD" formats.
+ */
+function parseDate(val: string | undefined): string {
+  if (!val) return "";
+  const trimmed = val.trim();
+  // YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return trimmed.slice(0, 10);
+  // DD/MM/YYYY
+  const parts = trimmed.split("/");
+  if (parts.length === 3 && parts[2].length === 4) {
+    return `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
+  }
+  return trimmed;
+}
+
+/**
+ * Derive ISO week from a YYYY-MM-DD date string.
+ */
+function dateToSemanaOc(dateStr: string): string {
+  if (!dateStr) return "";
+  const d = new Date(dateStr + "T00:00:00Z");
+  if (isNaN(d.getTime())) return "";
+
+  // ISO week algorithm
+  const dayOfWeek = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayOfWeek);
+  const jan1 = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((d.getTime() - jan1.getTime()) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-W${weekNo.toString().padStart(2, "0")}`;
+}
+
+function toFloat(val: string | undefined): number {
+  if (!val || val.trim() === "") return 0;
+  const n = parseFloat(val.replace(/[^\d.-]/g, ""));
+  return isNaN(n) ? 0 : n;
+}
+
+export async function syncOcDetalle(): Promise<{ inserted: number; skipped: boolean }> {
+  const url = DATA_SOURCES.ocDetalle;
+  if (!url) return { inserted: 0, skipped: true };
+
+  const text = await fetchCsv(url);
+  const rows = parseCsv(text);
+
+  const records = rows
+    .filter((r) => r.proveedor && (r.fecha_oc || r.fechaOc || r.fecha))
+    .map((r) => {
+      const rawFecha = r.fecha_oc ?? r.fechaOc ?? r.fecha ?? "";
+      const fechaOc = parseDate(rawFecha);
+      const semanaOc = dateToSemanaOc(fechaOc);
+      const { mesOc, anioOc } = semanaToMesAnio(semanaOc) || { mesOc: fechaOc.slice(0, 7), anioOc: fechaOc.slice(0, 4) };
+      const marca = clean(r.marca ?? r.marca_normalizada ?? "");
+      const conservacion = clean(r.conservacion ?? "");
+      const cantidadPedida = toInt(r.cantidad_pedida ?? r.cantidadPedida ?? "");
+      const precioUnitario = toFloat(r.precio_unitario ?? r.precioUnitario ?? "");
+      const montoPedidoRaw = toFloat(r.monto_pedido ?? r.montoPedido ?? "");
+      const montoPedido = montoPedidoRaw > 0 ? montoPedidoRaw : cantidadPedida * precioUnitario;
+
+      return {
+        fechaOc,
+        semanaOc,
+        mesOc,
+        anioOc,
+        proveedor: clean(r.proveedor),
+        marcaNormalizada: normalizarEtiqueta(marca),
+        conservacionNormalizada: normalizarEtiqueta(conservacion),
+        oc: clean(r.oc ?? r.numero_oc ?? r.nro_oc ?? ""),
+        codModelo: clean(r.cod_modelo ?? r.codModelo ?? r.sku ?? ""),
+        descripcion: clean(r.descripcion ?? ""),
+        cantidadPedida,
+        precioUnitario,
+        montoPedido,
+      };
+    });
+
+  if (records.length === 0) return { inserted: 0, skipped: false };
+
+  await db.delete(dashOcDetalleTable);
+
+  const BATCH = 200;
+  for (let i = 0; i < records.length; i += BATCH) {
+    await db.insert(dashOcDetalleTable).values(records.slice(i, i + BATCH));
+  }
+
+  return { inserted: records.length, skipped: false };
+}
+
 export async function syncAll(): Promise<{
   semanalProveedor: { inserted: number };
   marcaConserva: { inserted: number };
   sku: { inserted: number };
+  ocDetalle: { inserted: number; skipped: boolean };
   syncedAt: string;
 }> {
-  const [semanalProveedor, marcaConserva, sku] = await Promise.all([
+  const [semanalProveedor, marcaConserva, sku, ocDetalle] = await Promise.all([
     syncSemanalProveedor(),
     syncMarcaConserva(),
     syncSku(),
+    syncOcDetalle(),
   ]);
 
   return {
     semanalProveedor,
     marcaConserva,
     sku,
+    ocDetalle,
     syncedAt: new Date().toISOString(),
   };
 }

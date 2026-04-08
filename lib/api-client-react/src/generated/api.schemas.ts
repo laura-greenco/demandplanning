@@ -73,6 +73,52 @@ export interface FilterOptions {
   conservaciones: string[];
 }
 
+export interface OcSummary {
+  unidadesPedidas: number;
+  montoPedido: number;
+  unidadesPedidasComp?: number | null;
+  montoPedidoComp?: number | null;
+  deltaUnidades?: number | null;
+  deltaMonto?: number | null;
+  deltaUnidadesPct?: number | null;
+  deltaMontoPct?: number | null;
+  proveedoresConOc: number;
+  ocsEmitidas: number;
+  codigosModeloPedidos: number;
+  periodoFrom: string;
+  periodoTo: string;
+  comparisonMode: string;
+  hasData: boolean;
+}
+
+export interface OcTrendPoint {
+  periodo: string;
+  unidadesPedidas: number;
+  montoPedido: number;
+  unidadesPedidasComp?: number | null;
+  montoPedidoComp?: number | null;
+}
+
+export interface OcTableRow {
+  dimension: string;
+  unidadesPedidas: number;
+  montoPedido: number;
+  unidadesPedidasComp?: number | null;
+  montoPedidoComp?: number | null;
+  deltaUnidades?: number | null;
+  deltaMonto?: number | null;
+  deltaUnidadesPct?: number | null;
+  deltaMontoPct?: number | null;
+  participacion: number;
+}
+
+export interface OcFilterOptions {
+  proveedores: string[];
+  marcas: string[];
+  ocs: string[];
+  fechas: string[];
+}
+
 export type GetDashboardSummaryParams = {
   semana_from?: string;
   semana_to?: string;
@@ -128,3 +174,91 @@ export type GetSkuDataParams = {
   marca?: string;
   conservacion?: string;
 };
+
+export type GetOcSummaryParams = {
+  date_from?: string;
+  date_to?: string;
+  comparison_mode?: GetOcSummaryComparisonMode;
+  proveedor?: string;
+  marca?: string;
+  conservacion?: string;
+  cod_modelo?: string;
+};
+
+export type GetOcSummaryComparisonMode =
+  (typeof GetOcSummaryComparisonMode)[keyof typeof GetOcSummaryComparisonMode];
+
+export const GetOcSummaryComparisonMode = {
+  none: "none",
+  previous_period: "previous_period",
+  same_period_last_year: "same_period_last_year",
+} as const;
+
+export type GetOcTrendParams = {
+  date_from?: string;
+  date_to?: string;
+  granularity?: GetOcTrendGranularity;
+  metric?: GetOcTrendMetric;
+  comparison_mode?: GetOcTrendComparisonMode;
+  proveedor?: string;
+  marca?: string;
+  conservacion?: string;
+  cod_modelo?: string;
+};
+
+export type GetOcTrendGranularity =
+  (typeof GetOcTrendGranularity)[keyof typeof GetOcTrendGranularity];
+
+export const GetOcTrendGranularity = {
+  day: "day",
+  week: "week",
+  month: "month",
+  year: "year",
+} as const;
+
+export type GetOcTrendMetric =
+  (typeof GetOcTrendMetric)[keyof typeof GetOcTrendMetric];
+
+export const GetOcTrendMetric = {
+  unidades: "unidades",
+  monto: "monto",
+} as const;
+
+export type GetOcTrendComparisonMode =
+  (typeof GetOcTrendComparisonMode)[keyof typeof GetOcTrendComparisonMode];
+
+export const GetOcTrendComparisonMode = {
+  none: "none",
+  previous_period: "previous_period",
+  same_period_last_year: "same_period_last_year",
+} as const;
+
+export type GetOcTableParams = {
+  date_from?: string;
+  date_to?: string;
+  group_by?: GetOcTableGroupBy;
+  comparison_mode?: GetOcTableComparisonMode;
+  proveedor?: string;
+  marca?: string;
+  conservacion?: string;
+  cod_modelo?: string;
+};
+
+export type GetOcTableGroupBy =
+  (typeof GetOcTableGroupBy)[keyof typeof GetOcTableGroupBy];
+
+export const GetOcTableGroupBy = {
+  proveedor: "proveedor",
+  marca: "marca",
+  oc: "oc",
+  cod_modelo: "cod_modelo",
+} as const;
+
+export type GetOcTableComparisonMode =
+  (typeof GetOcTableComparisonMode)[keyof typeof GetOcTableComparisonMode];
+
+export const GetOcTableComparisonMode = {
+  none: "none",
+  previous_period: "previous_period",
+  same_period_last_year: "same_period_last_year",
+} as const;

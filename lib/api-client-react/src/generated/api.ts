@@ -18,11 +18,18 @@ import type {
   FilterOptions,
   GetDashboardSummaryParams,
   GetMarcaConservaDataParams,
+  GetOcSummaryParams,
+  GetOcTableParams,
+  GetOcTrendParams,
   GetSkuDataParams,
   GetTrendDataParams,
   GetWeeklyDataParams,
   HealthStatus,
   MarcaConservaRow,
+  OcFilterOptions,
+  OcSummary,
+  OcTableRow,
+  OcTrendPoint,
   SkuRow,
   TrendDataPoint,
   WeeklyProviderRow,
@@ -664,6 +671,363 @@ export function useGetFilterOptions<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetFilterOptionsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get OC tracking KPI summary
+ */
+export const getGetOcSummaryUrl = (params?: GetOcSummaryParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/oc/summary?${stringifiedParams}`
+    : `/api/oc/summary`;
+};
+
+export const getOcSummary = async (
+  params?: GetOcSummaryParams,
+  options?: RequestInit,
+): Promise<OcSummary> => {
+  return customFetch<OcSummary>(getGetOcSummaryUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOcSummaryQueryKey = (params?: GetOcSummaryParams) => {
+  return [`/api/oc/summary`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetOcSummaryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOcSummary>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetOcSummaryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOcSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetOcSummaryQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getOcSummary>>> = ({
+    signal,
+  }) => getOcSummary(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOcSummary>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOcSummaryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOcSummary>>
+>;
+export type GetOcSummaryQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get OC tracking KPI summary
+ */
+
+export function useGetOcSummary<
+  TData = Awaited<ReturnType<typeof getOcSummary>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetOcSummaryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOcSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOcSummaryQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get OC time-series by granularity
+ */
+export const getGetOcTrendUrl = (params?: GetOcTrendParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/oc/trend?${stringifiedParams}`
+    : `/api/oc/trend`;
+};
+
+export const getOcTrend = async (
+  params?: GetOcTrendParams,
+  options?: RequestInit,
+): Promise<OcTrendPoint[]> => {
+  return customFetch<OcTrendPoint[]>(getGetOcTrendUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOcTrendQueryKey = (params?: GetOcTrendParams) => {
+  return [`/api/oc/trend`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetOcTrendQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOcTrend>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetOcTrendParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOcTrend>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetOcTrendQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getOcTrend>>> = ({
+    signal,
+  }) => getOcTrend(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOcTrend>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOcTrendQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOcTrend>>
+>;
+export type GetOcTrendQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get OC time-series by granularity
+ */
+
+export function useGetOcTrend<
+  TData = Awaited<ReturnType<typeof getOcTrend>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetOcTrendParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOcTrend>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOcTrendQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get OC data grouped by dimension with comparison
+ */
+export const getGetOcTableUrl = (params?: GetOcTableParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/oc/table?${stringifiedParams}`
+    : `/api/oc/table`;
+};
+
+export const getOcTable = async (
+  params?: GetOcTableParams,
+  options?: RequestInit,
+): Promise<OcTableRow[]> => {
+  return customFetch<OcTableRow[]>(getGetOcTableUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOcTableQueryKey = (params?: GetOcTableParams) => {
+  return [`/api/oc/table`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetOcTableQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOcTable>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetOcTableParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOcTable>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetOcTableQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getOcTable>>> = ({
+    signal,
+  }) => getOcTable(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOcTable>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOcTableQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOcTable>>
+>;
+export type GetOcTableQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get OC data grouped by dimension with comparison
+ */
+
+export function useGetOcTable<
+  TData = Awaited<ReturnType<typeof getOcTable>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetOcTableParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOcTable>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOcTableQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get available OC filter options
+ */
+export const getGetOcFiltersUrl = () => {
+  return `/api/oc/filters`;
+};
+
+export const getOcFilters = async (
+  options?: RequestInit,
+): Promise<OcFilterOptions> => {
+  return customFetch<OcFilterOptions>(getGetOcFiltersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOcFiltersQueryKey = () => {
+  return [`/api/oc/filters`] as const;
+};
+
+export const getGetOcFiltersQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOcFilters>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOcFilters>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetOcFiltersQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getOcFilters>>> = ({
+    signal,
+  }) => getOcFilters({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOcFilters>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOcFiltersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOcFilters>>
+>;
+export type GetOcFiltersQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get available OC filter options
+ */
+
+export function useGetOcFilters<
+  TData = Awaited<ReturnType<typeof getOcFilters>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOcFilters>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOcFiltersQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

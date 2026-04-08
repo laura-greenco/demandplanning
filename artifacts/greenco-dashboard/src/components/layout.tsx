@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  LayoutDashboard, Users, PackageSearch, Boxes,
+  LayoutDashboard, Users, PackageSearch, Boxes, ClipboardList,
   Filter, X, RefreshCw, CheckCircle2, ChevronDown,
 } from "lucide-react";
 import { useGetFilterOptions } from "@workspace/api-client-react";
@@ -24,6 +24,7 @@ function Sidebar() {
     { href: "/proveedores", label: "Análisis por Proveedor", icon: Users },
     { href: "/marca-conserva", label: "Marca y Conservación", icon: PackageSearch },
     { href: "/sku", label: "Detalle SKU", icon: Boxes },
+    { href: "/oc", label: "Seguimiento OCs", icon: ClipboardList },
   ];
 
   return (

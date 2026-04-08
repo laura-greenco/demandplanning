@@ -1,0 +1,273 @@
+Quiero agregar una nueva línea de análisis al dashboard: **Seguimiento de OCs**.
+
+Esto no reemplaza el análisis de fill rate, sino que agrega una vista nueva para monitorear qué se pidió cuando corro las bases.
+
+## Objetivo funcional
+
+Necesito una vista de seguimiento de órdenes de compra que permita analizar, al momento de sincronizar las bases, el volumen pedido por distintos niveles de apertura y compararlo contra períodos anteriores.
+
+## Qué quiero medir
+
+Para cada período seleccionado quiero ver:
+
+* **unidades pedidas**
+* **monto pedido**
+
+Y quiero poder analizarlo por:
+
+* proveedor
+* marca
+* OC
+* código modelo
+
+## Granularidad temporal
+
+Quiero poder elegir cómo verlo:
+
+* diario
+* semanal
+* mensual
+* anual
+
+Idealmente usando un selector tipo:
+
+* `day`
+* `week`
+* `month`
+* `year`
+
+## Comparaciones
+
+Quiero comparación contra períodos anteriores.
+
+Modos de comparación:
+
+* `previous_period`
+* `same_period_last_year`
+* `none`
+
+Ejemplos:
+
+* si veo un día, comparar contra el día anterior
+* si veo una semana, comparar contra la semana anterior
+* si veo un mes, comparar contra el mes anterior
+* si veo un año, comparar contra el año anterior
+
+Cada indicador debería devolver:
+
+* valor actual
+* valor comparativo
+* delta absoluto
+* delta %
+
+## Definiciones de métricas
+
+### Unidades pedidas
+
+`SUM(cantidad_pedida)`
+
+### Monto pedido
+
+Idealmente:
+`SUM(cantidad_pedida * precio_unitario)`
+
+Si ya existe una columna equivalente más confiable en el dataset, usar esa.
+
+## Dimensiones de análisis
+
+Quiero poder agrupar y filtrar por:
+
+* proveedor
+* marca_normalizada
+* oc
+* cod_modelo
+
+Importante:
+
+* para marca, usar siempre `marca_normalizada`
+* para SKU/detalle, usar `cod_modelo` como llave principal
+* OC debe poder verse como dimensión específica para seguimiento puntual
+
+## Nueva vista / módulo
+
+Quiero una nueva sección o pestaña llamada algo como:
+
+* `Seguimiento OCs`
+  o
+* `Monitoreo de OCs`
+
+## Comportamiento esperado
+
+### 1) Tarjetas de resumen
+
+En la cabecera de esta vista quiero ver tarjetas como:
+
+* **Unidades pedidas**
+* **Monto pedido**
+* **Proveedores con OCs**
+* **OCs emitidas**
+* **Códigos modelo pedidos**
+
+Todas calculadas sobre el período seleccionado y con comparación según el modo elegido.
+
+Definiciones:
+
+* `proveedores_con_oc = COUNT DISTINCT proveedor`
+* `ocs_emitidas = COUNT DISTINCT oc`
+* `codigos_modelo_pedidos = COUNT DISTINCT cod_modelo`
+
+### 2) Gráfico de evolución
+
+Quiero una gráfica de evolución temporal de:
+
+* unidades pedidas
+* monto pedido
+
+según la granularidad elegida:
+
+* diaria
+* semanal
+* mensual
+* anual
+
+Idealmente permitir cambiar la métrica del gráfico:
+
+* unidades
+* monto
+
+### 3) Tabla de detalle
+
+Quiero una tabla dinámica donde pueda elegir el nivel de apertura:
+
+* por proveedor
+* por marca
+* por OC
+* por código modelo
+
+La tabla debería mostrar:
+
+* dimensión elegida
+* unidades pedidas período actual
+* monto pedido período actual
+* unidades período comparativo
+* monto período comparativo
+* delta unidades
+* delta monto
+* delta %
+* participación sobre el total, si es posible
+
+## Filtros
+
+Esta vista debe respetar y combinar filtros como:
+
+* date_from
+* date_to
+* granularidad temporal
+* comparison_mode
+* proveedor
+* marca_normalizada
+* conservación
+* opcionalmente cod_modelo
+
+Y agregar un selector de agrupación tipo:
+
+* `group_by = proveedor | marca | oc | cod_modelo`
+
+## Estructura de datos esperada
+
+Quiero que el backend quede preparado para una capa de agregación de seguimiento de OCs basada en:
+
+Campos mínimos:
+
+* fecha_oc
+* anio_oc
+* mes_oc
+* semana_oc
+* proveedor
+* marca_normalizada
+* conservacion
+* oc
+* cod_modelo
+* descripcion
+* cantidad_pedida
+* precio_unitario
+* monto_pedido
+
+Donde:
+`monto_pedido = cantidad_pedida * precio_unitario`
+
+## Lógica de períodos
+
+Necesito una utilidad reutilizable que:
+
+* tome período actual
+* construya período comparativo
+* agregue métricas por granularidad seleccionada
+* permita agrupar por dimensión elegida
+
+Algo tipo:
+
+* `groupByTime(data, periodGranularity)`
+* `groupByDimension(data, groupBy)`
+* `buildComparison(currentPeriod, comparisonMode)`
+
+## Qué quiero que hagas ahora
+
+### Paso 1
+
+Inspeccioná la estructura actual del proyecto y detectá si conviene:
+
+* reutilizar el módulo actual de agregación
+* o crear un módulo nuevo específico para seguimiento de OCs
+
+### Paso 2
+
+Proponé una implementación incremental y prolija para agregar esta nueva vista sin romper lo actual.
+
+### Paso 3
+
+Implementá:
+
+* nueva vista de seguimiento de OCs
+* tarjetas resumen
+* gráfico de evolución
+* tabla dinámica por proveedor / marca / OC / cod_modelo
+* comparación contra período anterior
+
+### Paso 4
+
+Decime claramente:
+
+* qué archivos tocaste
+* qué lógica reutilizaste
+* cómo calculaste monto pedido
+* cómo resolviste las comparaciones por período
+* cómo modelaste la tabla dinámica por dimensión
+
+## Restricciones
+
+* no romper lo ya hecho en Fill Rate
+* reutilizar componentes si ya existen
+* mantener `marca_normalizada`
+* usar `cod_modelo` como llave de detalle
+* hacer cambios incrementales y legibles
+
+## Resultado esperado
+
+Quiero terminar con una vista donde pueda elegir:
+
+* diario / semanal / mensual / anual
+
+y analizar:
+
+* unidades pedidas
+* monto pedido
+
+por:
+
+* proveedor
+* marca
+* OC
+* código modelo
+
+con comparación contra períodos anteriores.

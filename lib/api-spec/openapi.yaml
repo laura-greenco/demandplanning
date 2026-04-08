@@ -12,6 +12,8 @@ tags:
     description: Health operations
   - name: dashboard
     description: Dashboard data endpoints
+  - name: oc
+    description: Purchase order tracking endpoints
 paths:
   /healthz:
     get:
@@ -217,6 +219,173 @@ paths:
               schema:
                 $ref: "#/components/schemas/FilterOptions"
 
+  /oc/summary:
+    get:
+      operationId: getOcSummary
+      tags: [oc]
+      summary: Get OC tracking KPI summary
+      parameters:
+        - name: date_from
+          in: query
+          schema:
+            type: string
+        - name: date_to
+          in: query
+          schema:
+            type: string
+        - name: comparison_mode
+          in: query
+          schema:
+            type: string
+            enum: [none, previous_period, same_period_last_year]
+            default: none
+        - name: proveedor
+          in: query
+          schema:
+            type: string
+        - name: marca
+          in: query
+          schema:
+            type: string
+        - name: conservacion
+          in: query
+          schema:
+            type: string
+        - name: cod_modelo
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OC summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OcSummary"
+
+  /oc/trend:
+    get:
+      operationId: getOcTrend
+      tags: [oc]
+      summary: Get OC time-series by granularity
+      parameters:
+        - name: date_from
+          in: query
+          schema:
+            type: string
+        - name: date_to
+          in: query
+          schema:
+            type: string
+        - name: granularity
+          in: query
+          schema:
+            type: string
+            enum: [day, week, month, year]
+            default: week
+        - name: metric
+          in: query
+          schema:
+            type: string
+            enum: [unidades, monto]
+            default: unidades
+        - name: comparison_mode
+          in: query
+          schema:
+            type: string
+            enum: [none, previous_period, same_period_last_year]
+            default: none
+        - name: proveedor
+          in: query
+          schema:
+            type: string
+        - name: marca
+          in: query
+          schema:
+            type: string
+        - name: conservacion
+          in: query
+          schema:
+            type: string
+        - name: cod_modelo
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OC trend data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OcTrendPoint"
+
+  /oc/table:
+    get:
+      operationId: getOcTable
+      tags: [oc]
+      summary: Get OC data grouped by dimension with comparison
+      parameters:
+        - name: date_from
+          in: query
+          schema:
+            type: string
+        - name: date_to
+          in: query
+          schema:
+            type: string
+        - name: group_by
+          in: query
+          schema:
+            type: string
+            enum: [proveedor, marca, oc, cod_modelo]
+            default: proveedor
+        - name: comparison_mode
+          in: query
+          schema:
+            type: string
+            enum: [none, previous_period, same_period_last_year]
+            default: none
+        - name: proveedor
+          in: query
+          schema:
+            type: string
+        - name: marca
+          in: query
+          schema:
+            type: string
+        - name: conservacion
+          in: query
+          schema:
+            type: string
+        - name: cod_modelo
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OC table data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OcTableRow"
+
+  /oc/filters:
+    get:
+      operationId: getOcFilters
+      tags: [oc]
+      summary: Get available OC filter options
+      responses:
+        "200":
+          description: OC filter options
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OcFilterOptions"
+
 components:
   schemas:
     HealthStatus:
@@ -406,3 +575,133 @@ components:
         - anios
         - marcas
         - conservaciones
+
+    OcSummary:
+      type: object
+      properties:
+        unidadesPedidas:
+          type: integer
+        montoPedido:
+          type: number
+        unidadesPedidasComp:
+          type: integer
+          nullable: true
+        montoPedidoComp:
+          type: number
+          nullable: true
+        deltaUnidades:
+          type: integer
+          nullable: true
+        deltaMonto:
+          type: number
+          nullable: true
+        deltaUnidadesPct:
+          type: number
+          nullable: true
+        deltaMontoPct:
+          type: number
+          nullable: true
+        proveedoresConOc:
+          type: integer
+        ocsEmitidas:
+          type: integer
+        codigosModeloPedidos:
+          type: integer
+        periodoFrom:
+          type: string
+        periodoTo:
+          type: string
+        comparisonMode:
+          type: string
+        hasData:
+          type: boolean
+      required:
+        - unidadesPedidas
+        - montoPedido
+        - proveedoresConOc
+        - ocsEmitidas
+        - codigosModeloPedidos
+        - periodoFrom
+        - periodoTo
+        - comparisonMode
+        - hasData
+
+    OcTrendPoint:
+      type: object
+      properties:
+        periodo:
+          type: string
+        unidadesPedidas:
+          type: integer
+        montoPedido:
+          type: number
+        unidadesPedidasComp:
+          type: integer
+          nullable: true
+        montoPedidoComp:
+          type: number
+          nullable: true
+      required:
+        - periodo
+        - unidadesPedidas
+        - montoPedido
+
+    OcTableRow:
+      type: object
+      properties:
+        dimension:
+          type: string
+        unidadesPedidas:
+          type: integer
+        montoPedido:
+          type: number
+        unidadesPedidasComp:
+          type: integer
+          nullable: true
+        montoPedidoComp:
+          type: number
+          nullable: true
+        deltaUnidades:
+          type: integer
+          nullable: true
+        deltaMonto:
+          type: number
+          nullable: true
+        deltaUnidadesPct:
+          type: number
+          nullable: true
+        deltaMontoPct:
+          type: number
+          nullable: true
+        participacion:
+          type: number
+      required:
+        - dimension
+        - unidadesPedidas
+        - montoPedido
+        - participacion
+
+    OcFilterOptions:
+      type: object
+      properties:
+        proveedores:
+          type: array
+          items:
+            type: string
+        marcas:
+          type: array
+          items:
+            type: string
+        ocs:
+          type: array
+          items:
+            type: string
+        fechas:
+          type: array
+          items:
+            type: string
+      required:
+        - proveedores
+        - marcas
+        - ocs
+        - fechas

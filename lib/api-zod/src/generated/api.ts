@@ -148,3 +148,115 @@ export const GetFilterOptionsResponse = zod.object({
   marcas: zod.array(zod.string()),
   conservaciones: zod.array(zod.string()),
 });
+
+/**
+ * @summary Get OC tracking KPI summary
+ */
+export const getOcSummaryQueryComparisonModeDefault = `none`;
+
+export const GetOcSummaryQueryParams = zod.object({
+  date_from: zod.coerce.string().optional(),
+  date_to: zod.coerce.string().optional(),
+  comparison_mode: zod
+    .enum(["none", "previous_period", "same_period_last_year"])
+    .default(getOcSummaryQueryComparisonModeDefault),
+  proveedor: zod.coerce.string().optional(),
+  marca: zod.coerce.string().optional(),
+  conservacion: zod.coerce.string().optional(),
+  cod_modelo: zod.coerce.string().optional(),
+});
+
+export const GetOcSummaryResponse = zod.object({
+  unidadesPedidas: zod.number(),
+  montoPedido: zod.number(),
+  unidadesPedidasComp: zod.number().nullish(),
+  montoPedidoComp: zod.number().nullish(),
+  deltaUnidades: zod.number().nullish(),
+  deltaMonto: zod.number().nullish(),
+  deltaUnidadesPct: zod.number().nullish(),
+  deltaMontoPct: zod.number().nullish(),
+  proveedoresConOc: zod.number(),
+  ocsEmitidas: zod.number(),
+  codigosModeloPedidos: zod.number(),
+  periodoFrom: zod.string(),
+  periodoTo: zod.string(),
+  comparisonMode: zod.string(),
+  hasData: zod.boolean(),
+});
+
+/**
+ * @summary Get OC time-series by granularity
+ */
+export const getOcTrendQueryGranularityDefault = `week`;
+export const getOcTrendQueryMetricDefault = `unidades`;
+export const getOcTrendQueryComparisonModeDefault = `none`;
+
+export const GetOcTrendQueryParams = zod.object({
+  date_from: zod.coerce.string().optional(),
+  date_to: zod.coerce.string().optional(),
+  granularity: zod
+    .enum(["day", "week", "month", "year"])
+    .default(getOcTrendQueryGranularityDefault),
+  metric: zod.enum(["unidades", "monto"]).default(getOcTrendQueryMetricDefault),
+  comparison_mode: zod
+    .enum(["none", "previous_period", "same_period_last_year"])
+    .default(getOcTrendQueryComparisonModeDefault),
+  proveedor: zod.coerce.string().optional(),
+  marca: zod.coerce.string().optional(),
+  conservacion: zod.coerce.string().optional(),
+  cod_modelo: zod.coerce.string().optional(),
+});
+
+export const GetOcTrendResponseItem = zod.object({
+  periodo: zod.string(),
+  unidadesPedidas: zod.number(),
+  montoPedido: zod.number(),
+  unidadesPedidasComp: zod.number().nullish(),
+  montoPedidoComp: zod.number().nullish(),
+});
+export const GetOcTrendResponse = zod.array(GetOcTrendResponseItem);
+
+/**
+ * @summary Get OC data grouped by dimension with comparison
+ */
+export const getOcTableQueryGroupByDefault = `proveedor`;
+export const getOcTableQueryComparisonModeDefault = `none`;
+
+export const GetOcTableQueryParams = zod.object({
+  date_from: zod.coerce.string().optional(),
+  date_to: zod.coerce.string().optional(),
+  group_by: zod
+    .enum(["proveedor", "marca", "oc", "cod_modelo"])
+    .default(getOcTableQueryGroupByDefault),
+  comparison_mode: zod
+    .enum(["none", "previous_period", "same_period_last_year"])
+    .default(getOcTableQueryComparisonModeDefault),
+  proveedor: zod.coerce.string().optional(),
+  marca: zod.coerce.string().optional(),
+  conservacion: zod.coerce.string().optional(),
+  cod_modelo: zod.coerce.string().optional(),
+});
+
+export const GetOcTableResponseItem = zod.object({
+  dimension: zod.string(),
+  unidadesPedidas: zod.number(),
+  montoPedido: zod.number(),
+  unidadesPedidasComp: zod.number().nullish(),
+  montoPedidoComp: zod.number().nullish(),
+  deltaUnidades: zod.number().nullish(),
+  deltaMonto: zod.number().nullish(),
+  deltaUnidadesPct: zod.number().nullish(),
+  deltaMontoPct: zod.number().nullish(),
+  participacion: zod.number(),
+});
+export const GetOcTableResponse = zod.array(GetOcTableResponseItem);
+
+/**
+ * @summary Get available OC filter options
+ */
+export const GetOcFiltersResponse = zod.object({
+  proveedores: zod.array(zod.string()),
+  marcas: zod.array(zod.string()),
+  ocs: zod.array(zod.string()),
+  fechas: zod.array(zod.string()),
+});
