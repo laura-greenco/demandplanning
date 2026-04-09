@@ -163,9 +163,9 @@ const MESES: Record<string, string> = {
 };
 
 export default function OcTracking() {
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [selectedYear, setSelectedYear] = useState("");
+  const [dateFrom, setDateFrom] = useState("2026-01-01");
+  const [dateTo, setDateTo] = useState("2026-12-31");
+  const [selectedYear, setSelectedYear] = useState("2026");
   const [selectedMonth, setSelectedMonth] = useState("");
   const [granularity, setGranularity] = useState<Granularity>("week");
   const [metric, setMetric] = useState<Metric>("unidades");
