@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   Package, DollarSign, Users, FileText, Boxes,
-  TrendingUp, TrendingDown, Minus, X, AlertCircle,
+  TrendingUp, TrendingDown, X, AlertCircle, MousePointerClick,
 } from "lucide-react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
@@ -165,12 +165,39 @@ export default function OcTracking() {
   const [groupBy, setGroupBy] = useState<GroupBy>("proveedor");
   const [proveedor, setProveedor] = useState("");
   const [marca, setMarca] = useState("");
+  const [codModelo, setCodModelo] = useState("");
+
+  // Map group-by dimension to its state setter (for row click drill-through)
+  const drillSetters: Partial<Record<GroupBy, (v: string) => void>> = {
+    proveedor: setProveedor,
+    marca: setMarca,
+    cod_modelo: setCodModelo,
+  };
+
+  function handleRowClick(dimension: string) {
+    const setter = drillSetters[groupBy];
+    if (!setter) return;
+    const currentVal =
+      groupBy === "proveedor" ? proveedor :
+      groupBy === "marca"     ? marca     :
+      groupBy === "cod_modelo"? codModelo : "";
+    // Toggle: clicking same row clears the filter
+    setter(currentVal === dimension ? "" : dimension);
+  }
+
+  function getActiveDrill(): string {
+    if (groupBy === "proveedor" && proveedor) return proveedor;
+    if (groupBy === "marca"     && marca)     return marca;
+    if (groupBy === "cod_modelo"&& codModelo) return codModelo;
+    return "";
+  }
 
   const filterParams = {
     date_from: dateFrom || undefined,
     date_to: dateTo || undefined,
     proveedor: proveedor || undefined,
     marca: marca || undefined,
+    cod_modelo: codModelo || undefined,
     comparison_mode: compMode,
   };
 
@@ -188,7 +215,7 @@ export default function OcTracking() {
 
   const isLoading = isSummaryLoading;
   const hasData = summary?.hasData ?? false;
-  const hasFilters = !!(dateFrom || dateTo || proveedor || marca);
+  const hasFilters = !!(dateFrom || dateTo || proveedor || marca || codModelo);
 
   const hasComp = compMode !== "none";
 
@@ -298,13 +325,38 @@ export default function OcTracking() {
         {hasFilters && (
           <Button
             variant="ghost" size="sm"
-            onClick={() => { setDateFrom(""); setDateTo(""); setProveedor(""); setMarca(""); setCompMode("none"); }}
+            onClick={() => { setDateFrom(""); setDateTo(""); setProveedor(""); setMarca(""); setCodModelo(""); setCompMode("none"); }}
             className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground"
           >
             <X className="w-3 h-3 mr-1" />Limpiar
           </Button>
         )}
       </div>
+
+      {/* Active drill banner */}
+      {(() => {
+        const drill = getActiveDrill();
+        if (!drill) return null;
+        const label = GROUP_BY_LABELS[groupBy];
+        return (
+          <div className="flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-lg px-4 py-2.5 text-sm">
+            <MousePointerClick className="w-4 h-4 text-primary shrink-0" />
+            <span className="text-muted-foreground">Filtrando por {label}:</span>
+            <span className="font-semibold text-primary">{drill}</span>
+            <button
+              onClick={() => {
+                if (groupBy === "proveedor") setProveedor("");
+                if (groupBy === "marca")     setMarca("");
+                if (groupBy === "cod_modelo") setCodModelo("");
+              }}
+              className="ml-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+              Ver todos
+            </button>
+          </div>
+        );
+      })()}
 
       {/* No data state */}
       {!isLoading && !hasData && <NoDataState />}
@@ -422,7 +474,7 @@ export default function OcTracking() {
                   {(Object.keys(GROUP_BY_LABELS) as GroupBy[]).map((g) => (
                     <button
                       key={g}
-                      onClick={() => setGroupBy(g)}
+                      onClick={() => { setGroupBy(g); setProveedor(""); setMarca(""); setCodModelo(""); }}
                       className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors ${groupBy === g ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-muted"}`}
                     >
                       {GROUP_BY_LABELS[g]}
@@ -439,7 +491,12 @@ export default function OcTracking() {
                   <table className="w-full text-xs">
                     <thead className="sticky top-0 bg-muted/50">
                       <tr>
-                        <th className="text-left px-4 py-2.5 font-semibold text-muted-foreground uppercase tracking-wider">{GROUP_BY_LABELS[groupBy]}</th>
+                        <th className="text-left px-4 py-2.5 font-semibold text-muted-foreground uppercase tracking-wider">
+                          {GROUP_BY_LABELS[groupBy]}
+                          {groupBy !== "oc" && (
+                            <span className="ml-1.5 font-normal normal-case text-[10px] opacity-60">· clic para filtrar</span>
+                          )}
+                        </th>
                         <th className="text-right px-3 py-2.5 font-semibold text-muted-foreground uppercase tracking-wider">{metric === "monto" ? "Monto" : "Unidades"}</th>
                         {hasComp && <th className="text-right px-3 py-2.5 font-semibold text-muted-foreground uppercase tracking-wider">Var.</th>}
                         <th className="text-right px-4 py-2.5 font-semibold text-muted-foreground uppercase tracking-wider">Part.</th>
@@ -448,13 +505,32 @@ export default function OcTracking() {
                     <tbody>
                       {(tableData ?? []).map((row, i) => {
                         const val = metric === "monto" ? row.montoPedido : row.unidadesPedidas;
-                        const compVal = metric === "monto" ? row.montoPedidoComp : row.unidadesPedidasComp;
                         const deltaP = metric === "monto" ? row.deltaMontoPct : row.deltaUnidadesPct;
                         const d = formatDelta(deltaP, true);
+                        const activeDrill = getActiveDrill();
+                        const isSelected = activeDrill === row.dimension;
+                        const isClickable = groupBy !== "oc";
                         return (
-                          <tr key={i} className="border-t border-border hover:bg-muted/20 transition-colors">
-                            <td className="px-4 py-2.5 font-medium truncate max-w-[160px]" title={row.dimension}>{row.dimension || "—"}</td>
-                            <td className="px-3 py-2.5 text-right font-semibold">
+                          <tr
+                            key={i}
+                            onClick={() => isClickable && handleRowClick(row.dimension)}
+                            className={`border-t border-border transition-colors ${
+                              isClickable ? "cursor-pointer" : ""
+                            } ${
+                              isSelected
+                                ? "bg-primary/10 border-l-2 border-l-primary"
+                                : isClickable
+                                  ? "hover:bg-muted/30"
+                                  : ""
+                            }`}
+                          >
+                            <td className="px-4 py-2.5 font-medium truncate max-w-[160px]" title={row.dimension}>
+                              <div className="flex items-center gap-1.5">
+                                {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />}
+                                <span className={isSelected ? "text-primary font-semibold" : ""}>{row.dimension || "—"}</span>
+                              </div>
+                            </td>
+                            <td className={`px-3 py-2.5 text-right font-semibold ${isSelected ? "text-primary" : ""}`}>
                               {metric === "monto" ? formatMonto(val) : formatNumber(val)}
                             </td>
                             {hasComp && (
@@ -465,7 +541,7 @@ export default function OcTracking() {
                             <td className="px-4 py-2.5 text-right">
                               <div className="flex items-center justify-end gap-1.5">
                                 <div className="w-16 h-1.5 rounded-full bg-muted/50 overflow-hidden">
-                                  <div className="h-full bg-primary/60 rounded-full" style={{ width: `${row.participacion * 100}%` }} />
+                                  <div className={`h-full rounded-full ${isSelected ? "bg-primary" : "bg-primary/60"}`} style={{ width: `${row.participacion * 100}%` }} />
                                 </div>
                                 <span className="text-muted-foreground w-9 text-right">{(row.participacion * 100).toFixed(0)}%</span>
                               </div>
