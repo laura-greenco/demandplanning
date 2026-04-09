@@ -343,15 +343,30 @@ function GlobalFilters() {
 }
 
 // ---------------------------------------------------------------------------
+// Minimal top bar for pages without global filters (just sync button)
+// ---------------------------------------------------------------------------
+
+function SyncOnlyBar() {
+  return (
+    <div className="bg-card border-b border-border sticky top-0 z-10 px-5 py-2.5 flex items-center justify-end">
+      <SyncButton />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // AppLayout
 // ---------------------------------------------------------------------------
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
+  const [location] = useLocation();
+  const hideGlobalFilters = location === "/oc";
+
   return (
     <div className="min-h-screen bg-background flex">
       <Sidebar />
       <div className="flex-1 ml-64 flex flex-col min-h-screen">
-        <GlobalFilters />
+        {hideGlobalFilters ? <SyncOnlyBar /> : <GlobalFilters />}
         <main className="flex-1 p-8 overflow-auto">
           {children}
         </main>
