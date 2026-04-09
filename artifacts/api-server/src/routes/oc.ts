@@ -259,18 +259,25 @@ router.get("/oc/trend", async (req, res): Promise<void> => {
     compDetByPeriod = groupDetalle(filterDetalle(allDetalle, { ...detalleFilterArgs, dateFrom: compPeriod.from, dateTo: compPeriod.to }));
   }
 
-  // Union of all periods seen in current window
-  const periods = new Set([...Object.keys(currCabByPeriod), ...Object.keys(currDetByPeriod)]);
+  // Union of all periods seen in current window, sorted chronologically
+  const periods = [...new Set([...Object.keys(currCabByPeriod), ...Object.keys(currDetByPeriod)])].sort();
 
-  const result = [...periods]
-    .sort()
-    .map((periodo) => ({
+  // Comparison periods also sorted chronologically — aligned by INDEX, not by key,
+  // because period labels differ between years (e.g. "2026-W01" vs "2025-W01").
+  const compPeriodsSorted = compPeriod
+    ? [...new Set([...Object.keys(compCabByPeriod), ...Object.keys(compDetByPeriod)])].sort()
+    : [];
+
+  const result = periods.map((periodo, idx) => {
+    const compPeriodo = compPeriodsSorted[idx];
+    return {
       periodo,
       unidadesPedidas:     currDetByPeriod[periodo] ?? 0,
       montoPedido:         currCabByPeriod[periodo] ?? 0,
-      unidadesPedidasComp: compPeriod ? (compDetByPeriod[periodo] ?? null) : null,
-      montoPedidoComp:     compPeriod ? (compCabByPeriod[periodo] ?? null) : null,
-    }));
+      unidadesPedidasComp: compPeriod && compPeriodo != null ? (compDetByPeriod[compPeriodo] ?? null) : null,
+      montoPedidoComp:     compPeriod && compPeriodo != null ? (compCabByPeriod[compPeriodo] ?? null) : null,
+    };
+  });
 
   res.json(GetOcTrendResponse.parse(result));
 });
