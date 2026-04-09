@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  LayoutDashboard, Users, PackageSearch, Boxes, ClipboardList,
+  LayoutDashboard, Users, PackageSearch, Boxes, ClipboardList, AlertTriangle,
   Filter, X, RefreshCw, CheckCircle2, ChevronDown,
 } from "lucide-react";
 import { useGetFilterOptions } from "@workspace/api-client-react";
@@ -25,6 +25,7 @@ function Sidebar() {
     { href: "/marca-conserva", label: "Marca y Conservación", icon: PackageSearch },
     { href: "/sku", label: "Detalle SKU", icon: Boxes },
     { href: "/oc", label: "Seguimiento OCs", icon: ClipboardList },
+    { href: "/oc-pendientes", label: "OCs Pendientes", icon: AlertTriangle },
   ];
 
   return (
@@ -360,7 +361,7 @@ function SyncOnlyBar() {
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
-  const hideGlobalFilters = location === "/oc";
+  const hideGlobalFilters = location === "/oc" || location === "/oc-pendientes";
 
   return (
     <div className="min-h-screen bg-background flex">

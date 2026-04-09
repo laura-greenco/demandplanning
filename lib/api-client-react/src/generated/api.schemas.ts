@@ -262,3 +262,44 @@ export const GetOcTableComparisonMode = {
   previous_period: "previous_period",
   same_period_last_year: "same_period_last_year",
 } as const;
+
+// ---------------------------------------------------------------------------
+// OC Pendientes Vencidas
+// ---------------------------------------------------------------------------
+
+export interface OcPendientesSummary {
+  ocsVencidas: number;
+  ocsSinEntrega: number;
+  ocsEntregaParcial: number;
+  unidadesPendientes: number;
+  montoPendiente: number;
+  hasData: boolean;
+}
+
+export interface OcPendientesTableRow {
+  oc: string;
+  proveedor: string;
+  marca: string;
+  fechaOc: string;
+  fechaEntrega: string;
+  diasVencida: number;
+  cantidadPedidaTotal: number;
+  cantidadRecibidaTotal: number;
+  pendienteUnidades: number;
+  estadoPendiente: string;
+  montoTotalCabecera: number;
+}
+
+export interface OcPendientesFilters {
+  proveedores: string[];
+  marcas: string[];
+  estados: string[];
+}
+
+export type GetOcPendientesParams = {
+  proveedor?: string;
+  marca?: string;
+  estado_pendiente?: string;
+  fecha_entrega_from?: string;
+  fecha_entrega_to?: string;
+};

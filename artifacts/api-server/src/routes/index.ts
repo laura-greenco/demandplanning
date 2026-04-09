@@ -3,6 +3,7 @@ import healthRouter from "./health";
 import dashboardRouter from "./dashboard";
 import syncRouter from "./sync";
 import ocRouter from "./oc";
+import ocPendientesRouter from "./oc-pendientes";
 
 const router: IRouter = Router();
 
@@ -10,5 +11,6 @@ router.use(healthRouter);
 router.use(dashboardRouter);
 router.use(syncRouter);
 router.use(ocRouter);
+router.use(ocPendientesRouter);
 
 export default router;

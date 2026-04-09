@@ -260,3 +260,54 @@ export const GetOcFiltersResponse = zod.object({
   ocs: zod.array(zod.string()),
   fechas: zod.array(zod.string()),
 });
+
+// ---------------------------------------------------------------------------
+// OC Pendientes Vencidas
+// ---------------------------------------------------------------------------
+
+export const GetOcPendientesSummaryQueryParams = zod.object({
+  proveedor: zod.coerce.string().optional(),
+  marca: zod.coerce.string().optional(),
+  estado_pendiente: zod.coerce.string().optional(),
+  fecha_entrega_from: zod.coerce.string().optional(),
+  fecha_entrega_to: zod.coerce.string().optional(),
+});
+
+export const GetOcPendientesSummaryResponse = zod.object({
+  ocsVencidas: zod.number(),
+  ocsSinEntrega: zod.number(),
+  ocsEntregaParcial: zod.number(),
+  unidadesPendientes: zod.number(),
+  montoPendiente: zod.number(),
+  hasData: zod.boolean(),
+});
+
+export const GetOcPendientesTableQueryParams = zod.object({
+  proveedor: zod.coerce.string().optional(),
+  marca: zod.coerce.string().optional(),
+  estado_pendiente: zod.coerce.string().optional(),
+  fecha_entrega_from: zod.coerce.string().optional(),
+  fecha_entrega_to: zod.coerce.string().optional(),
+});
+
+export const GetOcPendientesTableRowSchema = zod.object({
+  oc: zod.string(),
+  proveedor: zod.string(),
+  marca: zod.string(),
+  fechaOc: zod.string(),
+  fechaEntrega: zod.string(),
+  diasVencida: zod.number(),
+  cantidadPedidaTotal: zod.number(),
+  cantidadRecibidaTotal: zod.number(),
+  pendienteUnidades: zod.number(),
+  estadoPendiente: zod.string(),
+  montoTotalCabecera: zod.number(),
+});
+
+export const GetOcPendientesTableResponse = zod.array(GetOcPendientesTableRowSchema);
+
+export const GetOcPendientesFiltersResponse = zod.object({
+  proveedores: zod.array(zod.string()),
+  marcas: zod.array(zod.string()),
+  estados: zod.array(zod.string()),
+});

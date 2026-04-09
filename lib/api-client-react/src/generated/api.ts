@@ -18,6 +18,7 @@ import type {
   FilterOptions,
   GetDashboardSummaryParams,
   GetMarcaConservaDataParams,
+  GetOcPendientesParams,
   GetOcSummaryParams,
   GetOcTableParams,
   GetOcTrendParams,
@@ -27,6 +28,9 @@ import type {
   HealthStatus,
   MarcaConservaRow,
   OcFilterOptions,
+  OcPendientesFilters,
+  OcPendientesSummary,
+  OcPendientesTableRow,
   OcSummary,
   OcTableRow,
   OcTrendPoint,
@@ -1033,5 +1037,180 @@ export function useGetOcFilters<
     queryKey: QueryKey;
   };
 
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+// ---------------------------------------------------------------------------
+// OC Pendientes Vencidas hooks
+// ---------------------------------------------------------------------------
+
+export const getGetOcPendientesSummaryUrl = (params?: GetOcPendientesParams) => {
+  const searchParams = new URLSearchParams();
+  if (params?.proveedor)        searchParams.set("proveedor",        params.proveedor);
+  if (params?.marca)            searchParams.set("marca",            params.marca);
+  if (params?.estado_pendiente) searchParams.set("estado_pendiente", params.estado_pendiente);
+  if (params?.fecha_entrega_from)searchParams.set("fecha_entrega_from",params.fecha_entrega_from);
+  if (params?.fecha_entrega_to) searchParams.set("fecha_entrega_to", params.fecha_entrega_to);
+  const qs = searchParams.toString();
+  return `/api/oc-pendientes/summary${qs ? `?${qs}` : ""}`;
+};
+
+export const getOcPendientesSummary = async (
+  params?: GetOcPendientesParams,
+  options?: RequestInit,
+): Promise<OcPendientesSummary> => {
+  return customFetch<OcPendientesSummary>(getGetOcPendientesSummaryUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOcPendientesSummaryQueryKey = (params?: GetOcPendientesParams) => {
+  return [`/api/oc-pendientes/summary`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetOcPendientesSummaryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOcPendientesSummary>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetOcPendientesParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getOcPendientesSummary>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetOcPendientesSummaryQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getOcPendientesSummary>>> = ({ signal }) =>
+    getOcPendientesSummary(params, { signal, ...requestOptions });
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOcPendientesSummary>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export function useGetOcPendientesSummary<
+  TData = Awaited<ReturnType<typeof getOcPendientesSummary>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetOcPendientesParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getOcPendientesSummary>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOcPendientesSummaryQueryOptions(params, options);
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+// ---
+
+export const getGetOcPendientesTableUrl = (params?: GetOcPendientesParams) => {
+  const searchParams = new URLSearchParams();
+  if (params?.proveedor)        searchParams.set("proveedor",        params.proveedor);
+  if (params?.marca)            searchParams.set("marca",            params.marca);
+  if (params?.estado_pendiente) searchParams.set("estado_pendiente", params.estado_pendiente);
+  if (params?.fecha_entrega_from)searchParams.set("fecha_entrega_from",params.fecha_entrega_from);
+  if (params?.fecha_entrega_to) searchParams.set("fecha_entrega_to", params.fecha_entrega_to);
+  const qs = searchParams.toString();
+  return `/api/oc-pendientes/table${qs ? `?${qs}` : ""}`;
+};
+
+export const getOcPendientesTable = async (
+  params?: GetOcPendientesParams,
+  options?: RequestInit,
+): Promise<OcPendientesTableRow[]> => {
+  return customFetch<OcPendientesTableRow[]>(getGetOcPendientesTableUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOcPendientesTableQueryKey = (params?: GetOcPendientesParams) => {
+  return [`/api/oc-pendientes/table`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetOcPendientesTableQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOcPendientesTable>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetOcPendientesParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getOcPendientesTable>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetOcPendientesTableQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getOcPendientesTable>>> = ({ signal }) =>
+    getOcPendientesTable(params, { signal, ...requestOptions });
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOcPendientesTable>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export function useGetOcPendientesTable<
+  TData = Awaited<ReturnType<typeof getOcPendientesTable>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetOcPendientesParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getOcPendientesTable>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOcPendientesTableQueryOptions(params, options);
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+// ---
+
+export const getGetOcPendientesFiltersUrl = () => `/api/oc-pendientes/filters`;
+
+export const getOcPendientesFilters = async (
+  options?: RequestInit,
+): Promise<OcPendientesFilters> => {
+  return customFetch<OcPendientesFilters>(getGetOcPendientesFiltersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOcPendientesFiltersQueryKey = () => {
+  return [`/api/oc-pendientes/filters`] as const;
+};
+
+export const getGetOcPendientesFiltersQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOcPendientesFilters>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getOcPendientesFilters>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetOcPendientesFiltersQueryKey();
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getOcPendientesFilters>>> = ({ signal }) =>
+    getOcPendientesFilters({ signal, ...requestOptions });
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOcPendientesFilters>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export function useGetOcPendientesFilters<
+  TData = Awaited<ReturnType<typeof getOcPendientesFilters>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getOcPendientesFilters>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOcPendientesFiltersQueryOptions(options);
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
   return { ...query, queryKey: queryOptions.queryKey };
 }

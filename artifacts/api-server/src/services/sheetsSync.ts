@@ -1,4 +1,4 @@
-import { db, dashSemanalProveedorTable, dashMarcaConservaTable, dashSkuTable, dashOcDetalleTable, dashOcCabeceraTable } from "@workspace/db";
+import { db, dashSemanalProveedorTable, dashMarcaConservaTable, dashSkuTable, dashOcDetalleTable, dashOcCabeceraTable, dashOcPendientesVencidasTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { DATA_SOURCES } from "../config/dataSources";
 
@@ -571,14 +571,64 @@ export async function syncOcSeguimiento(): Promise<{ inserted: number; skipped: 
   return { inserted: detalleRecords.length, skipped: false };
 }
 
+// ---------------------------------------------------------------------------
+// Sync: OCs pendientes vencidas (pre-modeled by Apps Script)
+// ---------------------------------------------------------------------------
+
+export async function syncOcPendientesVencidas(): Promise<{ inserted: number; skipped: boolean }> {
+  const url = DATA_SOURCES.ocPendientesVencidas;
+  if (!url) return { inserted: 0, skipped: true };
+
+  const text  = await fetchCsv(url);
+  const rows  = parseCsv(text);
+  if (rows.length === 0) return { inserted: 0, skipped: false };
+
+  const toNum = (val: string | undefined): number => {
+    if (!val || val.trim() === "") return 0;
+    const n = parseFloat(val.replace(/[^\d.-]/g, ""));
+    return isNaN(n) ? 0 : n;
+  };
+
+  const toInt = (val: string | undefined): number => {
+    if (!val || val.trim() === "") return 0;
+    const n = parseInt(val.replace(/[^\d.-]/g, ""), 10);
+    return isNaN(n) ? 0 : n;
+  };
+
+  const records = rows.map((r) => ({
+    oc:                   clean(r["oc"]),
+    proveedor:            clean(r["proveedor"]),
+    marca:                clean(r["marca"]),
+    fechaOc:              clean(r["fecha_oc"]),
+    fechaEntrega:         clean(r["fecha_entrega"]),
+    diasVencida:          toInt(r["dias_vencida"]),
+    cantidadPedidaTotal:  toNum(r["cantidad_pedida_total"]),
+    cantidadRecibidaTotal:toNum(r["cantidad_recibida_total"]),
+    pendienteUnidades:    toNum(r["pendiente_unidades"]),
+    estadoPendiente:      clean(r["estado_pendiente"]),
+    flagVencida:          clean(r["flag_vencida"]),
+    montoTotalCabecera:   toNum(r["monto_total_cabecera"]),
+  }));
+
+  await db.delete(dashOcPendientesVencidasTable);
+
+  const BATCH = 200;
+  for (let i = 0; i < records.length; i += BATCH) {
+    await db.insert(dashOcPendientesVencidasTable).values(records.slice(i, i + BATCH));
+  }
+
+  return { inserted: records.length, skipped: false };
+}
+
 export async function syncAll(): Promise<{
   semanalProveedor: { inserted: number };
   marcaConserva: { inserted: number };
   sku: { inserted: number };
   ocSeguimiento: { inserted: number; skipped: boolean };
+  ocPendientesVencidas: { inserted: number; skipped: boolean };
   syncedAt: string;
 }> {
-  const [semanalProveedor, marcaConserva, sku, ocSeguimiento] = await Promise.all([
+  const [semanalProveedor, marcaConserva, sku, ocSeguimiento, ocPendientesVencidas] = await Promise.all([
     syncSemanalProveedor(),
     syncMarcaConserva(),
     syncSku(),
@@ -587,6 +637,7 @@ export async function syncAll(): Promise<{
       const r = await syncOcRecepciones();
       return { inserted: r.inserted, skipped: r.skipped };
     }),
+    syncOcPendientesVencidas(),
   ]);
 
   return {
@@ -594,6 +645,7 @@ export async function syncAll(): Promise<{
     marcaConserva,
     sku,
     ocSeguimiento,
+    ocPendientesVencidas,
     syncedAt: new Date().toISOString(),
   };
 }

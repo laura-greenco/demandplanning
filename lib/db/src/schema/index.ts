@@ -3,3 +3,4 @@ export * from "./dashMarcaConserva";
 export * from "./dashSku";
 export * from "./dashOcDetalle";
 export * from "./dashOcCabecera";
+export * from "./dashOcPendientesVencidas";

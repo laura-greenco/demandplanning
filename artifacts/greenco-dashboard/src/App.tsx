@@ -11,6 +11,7 @@ import ProviderAnalysis from "@/pages/provider-analysis";
 import BrandConservation from "@/pages/brand-conservation";
 import SkuDetail from "@/pages/sku-detail";
 import OcTracking from "@/pages/oc-tracking";
+import OcPendientes from "@/pages/oc-pendientes";
 
 const queryClient = new QueryClient();
 
@@ -23,6 +24,7 @@ function Router() {
         <Route path="/marca-conserva" component={BrandConservation} />
         <Route path="/sku" component={SkuDetail} />
         <Route path="/oc" component={OcTracking} />
+        <Route path="/oc-pendientes" component={OcPendientes} />
         <Route component={NotFound} />
       </Switch>
     </AppLayout>

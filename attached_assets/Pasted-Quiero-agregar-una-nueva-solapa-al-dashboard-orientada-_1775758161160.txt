@@ -1,0 +1,142 @@
+Quiero agregar una nueva solapa al dashboard orientada a **OCs pendientes pasadas de fecha de entrega**.
+
+## Objetivo funcional
+
+Necesito una vista que muestre únicamente las OCs cuya **fecha de entrega ya venció** y que **no fueron entregadas en su totalidad**.
+
+## Fuente de datos
+
+No quiero que esta lógica se resuelva directamente en frontend.
+
+La idea es que el modelo venga consolidado desde Google Sheets / Apps Script, en una hoja procesada específica.
+
+Voy a generar una fuente consolidada tipo:
+
+* `fact_oc_pendientes_vencidas`
+
+Y quiero que esta nueva pestaña del dashboard consuma esa fuente.
+
+## Lógica de negocio esperada
+
+### Fecha base
+
+Tomar `fecha_entrega` desde `raw_oc_cabecera`.
+
+Compararla contra la fecha de hoy.
+
+### Regla de vencimiento
+
+* si `fecha_entrega = hoy` → todavía OK, no marcar vencida
+* si `fecha_entrega < hoy` → vencida
+* si `fecha_entrega > hoy` → no vencida
+
+## Qué OCs incluir
+
+Quiero incluir solo OCs vencidas que no estén totalmente entregadas.
+
+### Clasificación
+
+#### 1) SIN_ENTREGA
+
+* fecha_entrega < hoy
+* cantidad_recibida_total = 0
+* cantidad_pedida_total > 0
+
+#### 2) ENTREGA_PARCIAL
+
+* fecha_entrega < hoy
+* cantidad_recibida_total > 0
+* cantidad_recibida_total < cantidad_pedida_total
+
+## Qué NO incluir
+
+* OCs cumplidas / totalmente entregadas
+* OCs no vencidas
+* OCs anuladas si aplica
+* OCs con fecha de entrega igual a hoy
+
+## Dataset esperado
+
+Espero una fuente consolidada con columnas como:
+
+* `oc`
+* `proveedor`
+* `fecha_oc`
+* `fecha_entrega`
+* `dias_vencida`
+* `cantidad_pedida_total`
+* `cantidad_recibida_total`
+* `pendiente_unidades`
+* `estado_pendiente`
+* `flag_vencida`
+* `monto_total_cabecera`
+
+Donde:
+
+* `estado_pendiente` puede ser `SIN_ENTREGA` o `ENTREGA_PARCIAL`
+
+## Nueva pestaña / módulo
+
+Quiero una nueva solapa en el dashboard, algo como:
+
+* `OCs Pendientes`
+  o
+* `OCs Vencidas`
+
+## Qué quiero ver en esa solapa
+
+### 1) Tarjetas resumen
+
+* OCs vencidas totales
+* OCs sin entrega
+* OCs con entrega parcial
+* unidades pendientes
+* monto pendiente aproximado si está disponible
+
+### 2) Tabla principal
+
+Con columnas:
+
+* OC
+* proveedor
+* fecha entrega
+* días vencida
+* cantidad pedida total
+* cantidad recibida total
+* pendiente unidades
+* estado_pendiente
+
+Quiero que se destaquen visualmente:
+
+* `SIN_ENTREGA`
+* `ENTREGA_PARCIAL`
+
+### 3) Filtros
+
+* proveedor
+* rango de fecha de entrega
+* estado_pendiente
+* opcionalmente marca si el dataset la trae
+
+### 4) Orden por criticidad
+
+Ordenar por defecto por:
+
+1. más días vencida
+2. mayor pendiente
+3. OCs sin entrega antes que parciales
+
+## Importante
+
+No quiero que Replit haga el match directo entre `raw_oc_cabecera` y `raw_recepciones`.
+Quiero mantener la arquitectura:
+
+* Google Sheets / Apps Script = modelado
+* Replit = visualización
+
+## Qué necesito ahora
+
+1. prepará la nueva pestaña para consumir una fuente consolidada
+2. definí qué variable de entorno usaría esta fuente
+3. decime qué columnas espera exactamente
+4. mantené la UI consistente con el resto del dashboard

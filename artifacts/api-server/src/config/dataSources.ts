@@ -10,4 +10,6 @@ export const DATA_SOURCES = {
   // Legacy two-source URLs (kept for backward compat, ignored if ocSeguimiento is set)
   ocCabecera:    process.env.OC_CABECERA_CSV_URL    ?? "",
   ocRecepciones: process.env.OC_RECEPCIONES_CSV_URL ?? "",
+  // Overdue pending OCs — pre-modeled by Apps Script
+  ocPendientesVencidas: process.env.OC_PENDIENTES_VENCIDAS_CSV_URL ?? "",
 } as const;
