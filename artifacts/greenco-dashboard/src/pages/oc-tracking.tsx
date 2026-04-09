@@ -156,9 +156,17 @@ const GROUP_BY_LABELS: Record<GroupBy, string> = {
   cod_modelo: "Código Modelo",
 };
 
+const MESES: Record<string, string> = {
+  "01": "Enero", "02": "Febrero", "03": "Marzo", "04": "Abril",
+  "05": "Mayo", "06": "Junio", "07": "Julio", "08": "Agosto",
+  "09": "Septiembre", "10": "Octubre", "11": "Noviembre", "12": "Diciembre",
+};
+
 export default function OcTracking() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [selectedYear, setSelectedYear] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState("");
   const [granularity, setGranularity] = useState<Granularity>("week");
   const [metric, setMetric] = useState<Metric>("unidades");
   const [compMode, setCompMode] = useState<CompMode>("none");
@@ -213,9 +221,41 @@ export default function OcTracking() {
   });
   const { data: filterOptions } = useGetOcFilters();
 
+  // Derive available years and months from the fechas dataset
+  const allFechas = filterOptions?.fechas ?? [];
+  const availableYears = [...new Set(allFechas.map((f) => f.slice(0, 4)))].sort().reverse();
+  const availableMonths = selectedYear
+    ? [...new Set(allFechas.filter((f) => f.startsWith(selectedYear)).map((f) => f.slice(5, 7)))].sort()
+    : [];
+
+  function applyYearMonthRange(year: string, month: string) {
+    if (!year) { setDateFrom(""); setDateTo(""); return; }
+    if (!month) {
+      setDateFrom(`${year}-01-01`);
+      setDateTo(`${year}-12-31`);
+    } else {
+      const lastDay = new Date(parseInt(year), parseInt(month), 0).getDate();
+      setDateFrom(`${year}-${month}-01`);
+      setDateTo(`${year}-${month}-${String(lastDay).padStart(2, "0")}`);
+    }
+  }
+
+  function handleYearChange(year: string) {
+    const y = year === "__all__" ? "" : year;
+    setSelectedYear(y);
+    setSelectedMonth("");
+    applyYearMonthRange(y, "");
+  }
+
+  function handleMonthChange(month: string) {
+    const m = month === "__all__" ? "" : month;
+    setSelectedMonth(m);
+    applyYearMonthRange(selectedYear, m);
+  }
+
   const isLoading = isSummaryLoading;
   const hasData = summary?.hasData ?? false;
-  const hasFilters = !!(dateFrom || dateTo || proveedor || marca || codModelo);
+  const hasFilters = !!(dateFrom || dateTo || selectedYear || selectedMonth || proveedor || marca || codModelo);
 
   const hasComp = compMode !== "none";
 
@@ -236,101 +276,137 @@ export default function OcTracking() {
         </p>
       </div>
 
-      {/* Local filter bar */}
-      <div className="flex flex-wrap items-center gap-2.5 bg-muted/20 border border-border rounded-lg px-4 py-3">
-        {/* Date range */}
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground font-medium shrink-0">Desde</span>
-          <input
-            type="date"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="h-7 rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
-          />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground font-medium shrink-0">Hasta</span>
-          <input
-            type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="h-7 rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
-          />
-        </div>
+      {/* Local filter bar — two rows */}
+      <div className="bg-muted/20 border border-border rounded-lg px-4 py-3 space-y-2.5">
+        {/* Row 1: Period */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-xs font-semibold text-muted-foreground shrink-0 w-12">Período</span>
 
-        <div className="w-px h-5 bg-border" />
-
-        {/* Granularity */}
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground font-medium shrink-0">Ver por</span>
-          <Select value={granularity} onValueChange={(v) => setGranularity(v as Granularity)}>
-            <SelectTrigger className="h-7 text-xs bg-background w-28"><SelectValue /></SelectTrigger>
+          {/* Year */}
+          <Select value={selectedYear || "__all__"} onValueChange={handleYearChange}>
+            <SelectTrigger className="h-7 text-xs bg-background w-24"><SelectValue placeholder="Año" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="day">Día</SelectItem>
-              <SelectItem value="week">Semana</SelectItem>
-              <SelectItem value="month">Mes</SelectItem>
-              <SelectItem value="year">Año</SelectItem>
+              <SelectItem value="__all__">Todos</SelectItem>
+              {availableYears.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}
             </SelectContent>
           </Select>
-        </div>
 
-        {/* Metric */}
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground font-medium shrink-0">Métrica</span>
-          <div className="flex rounded-md border border-input overflow-hidden bg-background">
-            {(["unidades", "monto"] as Metric[]).map((m) => (
-              <button
-                key={m}
-                onClick={() => setMetric(m)}
-                className={`px-3 h-7 text-xs font-medium transition-colors ${metric === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-              >
-                {m === "unidades" ? "Unidades" : "Monto"}
-              </button>
-            ))}
+          {/* Month — only shown when a year is selected */}
+          {selectedYear && (
+            <Select value={selectedMonth || "__all__"} onValueChange={handleMonthChange}>
+              <SelectTrigger className="h-7 text-xs bg-background w-36"><SelectValue placeholder="Mes" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">Todos los meses</SelectItem>
+                {availableMonths.map((m) => (
+                  <SelectItem key={m} value={m}>{MESES[m] ?? m}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
+          <div className="w-px h-5 bg-border" />
+
+          {/* Custom date range */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground font-medium shrink-0">Desde</span>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => { setDateFrom(e.target.value); setSelectedYear(""); setSelectedMonth(""); }}
+              className="h-7 rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground font-medium shrink-0">hasta</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => { setDateTo(e.target.value); setSelectedYear(""); setSelectedMonth(""); }}
+              className="h-7 rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+
+          <div className="w-px h-5 bg-border" />
+
+          {/* Granularity */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground font-medium shrink-0">Ver por</span>
+            <Select value={granularity} onValueChange={(v) => setGranularity(v as Granularity)}>
+              <SelectTrigger className="h-7 text-xs bg-background w-28"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="day">Día</SelectItem>
+                <SelectItem value="week">Semana</SelectItem>
+                <SelectItem value="month">Mes</SelectItem>
+                <SelectItem value="year">Año</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Metric */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground font-medium shrink-0">Métrica</span>
+            <div className="flex rounded-md border border-input overflow-hidden bg-background">
+              {(["unidades", "monto"] as Metric[]).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMetric(m)}
+                  className={`px-3 h-7 text-xs font-medium transition-colors ${metric === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  {m === "unidades" ? "Unidades" : "Monto"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Comparison */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground font-medium shrink-0">Comparar</span>
+            <Select value={compMode} onValueChange={(v) => setCompMode(v as CompMode)}>
+              <SelectTrigger className="h-7 text-xs bg-background w-44"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Sin comparación</SelectItem>
+                <SelectItem value="previous_period">Período anterior</SelectItem>
+                <SelectItem value="same_period_last_year">Mismo período año anterior</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
-        {/* Comparison */}
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground font-medium shrink-0">Comparar</span>
-          <Select value={compMode} onValueChange={(v) => setCompMode(v as CompMode)}>
-            <SelectTrigger className="h-7 text-xs bg-background w-44"><SelectValue /></SelectTrigger>
+        {/* Row 2: Dimension filters */}
+        <div className="flex flex-wrap items-center gap-2.5 border-t border-border/40 pt-2.5">
+          <span className="text-xs font-semibold text-muted-foreground shrink-0 w-12">Filtros</span>
+
+          <Select value={proveedor || "__all__"} onValueChange={(v) => setProveedor(v === "__all__" ? "" : v)}>
+            <SelectTrigger className="h-7 text-xs bg-background w-44"><SelectValue placeholder="Todos los proveedores" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">Sin comparación</SelectItem>
-              <SelectItem value="previous_period">Período anterior</SelectItem>
-              <SelectItem value="same_period_last_year">Mismo período año anterior</SelectItem>
+              <SelectItem value="__all__">Todos los proveedores</SelectItem>
+              {(filterOptions?.proveedores ?? []).map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
             </SelectContent>
           </Select>
+
+          <Select value={marca || "__all__"} onValueChange={(v) => setMarca(v === "__all__" ? "" : v)}>
+            <SelectTrigger className="h-7 text-xs bg-background w-36"><SelectValue placeholder="Todas las marcas" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">Todas las marcas</SelectItem>
+              {(filterOptions?.marcas ?? []).map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+            </SelectContent>
+          </Select>
+
+          {hasFilters && (
+            <Button
+              variant="ghost" size="sm"
+              onClick={() => {
+                setDateFrom(""); setDateTo("");
+                setSelectedYear(""); setSelectedMonth("");
+                setProveedor(""); setMarca(""); setCodModelo("");
+                setCompMode("none");
+              }}
+              className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="w-3 h-3 mr-1" />Limpiar
+            </Button>
+          )}
         </div>
-
-        <div className="w-px h-5 bg-border" />
-
-        {/* Dimension filters */}
-        <Select value={proveedor || "__all__"} onValueChange={(v) => setProveedor(v === "__all__" ? "" : v)}>
-          <SelectTrigger className="h-7 text-xs bg-background w-44"><SelectValue placeholder="Todos los proveedores" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">Todos los proveedores</SelectItem>
-            {(filterOptions?.proveedores ?? []).map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-          </SelectContent>
-        </Select>
-
-        <Select value={marca || "__all__"} onValueChange={(v) => setMarca(v === "__all__" ? "" : v)}>
-          <SelectTrigger className="h-7 text-xs bg-background w-36"><SelectValue placeholder="Todas las marcas" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">Todas las marcas</SelectItem>
-            {(filterOptions?.marcas ?? []).map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-          </SelectContent>
-        </Select>
-
-        {hasFilters && (
-          <Button
-            variant="ghost" size="sm"
-            onClick={() => { setDateFrom(""); setDateTo(""); setProveedor(""); setMarca(""); setCodModelo(""); setCompMode("none"); }}
-            className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground"
-          >
-            <X className="w-3 h-3 mr-1" />Limpiar
-          </Button>
-        )}
       </div>
 
       {/* Active drill banner */}
