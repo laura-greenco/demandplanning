@@ -80,6 +80,7 @@ function SkuEvolutionPanel({ sku, onClose, semanaFrom, semanaTo }: {
 }) {
   const { data: weeklyData, isLoading } = useGetWeeklyData({
     proveedor: sku.proveedor,
+    marca: sku.marcaNormalizada || undefined,
     semana_from: semanaFrom || undefined,
     semana_to: semanaTo || undefined,
   });
@@ -140,10 +141,13 @@ function SkuEvolutionPanel({ sku, onClose, semanaFrom, semanaTo }: {
           </div>
         </div>
 
-        {/* Weekly evolution chart for the proveedor */}
+        {/* Weekly evolution chart for marca + proveedor */}
         <div className="mb-2">
-          <p className="text-sm font-semibold mb-1">Evolución semanal del proveedor</p>
-          <p className="text-xs text-muted-foreground mb-4">Fill rate semanal de <span className="font-medium">{sku.proveedor}</span></p>
+          <p className="text-sm font-semibold mb-1">Evolución semanal del fill rate</p>
+          <p className="text-xs text-muted-foreground mb-4">
+            Fill rate por semana · <span className="font-medium">{sku.marcaNormalizada}</span>
+            {" "}· <span className="font-medium">{sku.proveedor}</span>
+          </p>
         </div>
 
         {isLoading ? (
