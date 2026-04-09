@@ -320,16 +320,35 @@ router.get("/dashboard/filters", async (req, res): Promise<void> => {
 // GET /dashboard/metadata
 // ---------------------------------------------------------------------------
 
+function isoWeekToSundayIso(yearWeek: string): string | null {
+  const m = yearWeek.match(/^(\d{4})-W(\d{2})$/);
+  if (!m) return null;
+  const year = parseInt(m[1]);
+  const week = parseInt(m[2]);
+  // ISO 8601: Jan 4 is always in week 1
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const dayOfWeek = jan4.getUTCDay() || 7; // Mon=1…Sun=7
+  const week1Mon = new Date(jan4);
+  week1Mon.setUTCDate(jan4.getUTCDate() - (dayOfWeek - 1));
+  const targetSun = new Date(week1Mon);
+  targetSun.setUTCDate(week1Mon.getUTCDate() + (week - 1) * 7 + 6);
+  const dd = String(targetSun.getUTCDate()).padStart(2, "0");
+  const mm = String(targetSun.getUTCMonth() + 1).padStart(2, "0");
+  const yyyy = targetSun.getUTCFullYear();
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 router.get("/dashboard/metadata", async (req, res): Promise<void> => {
   const [semanalRow, ocRow] = await Promise.all([
     db.select({ maxSemana: max(dashSemanalProveedorTable.semana) }).from(dashSemanalProveedorTable),
-    db.select({ maxSemanaOc: max(dashOcCabeceraTable.semanaOc) }).from(dashOcCabeceraTable),
+    db.select({ maxFechaOc: max(dashOcCabeceraTable.fechaOc) }).from(dashOcCabeceraTable),
   ]);
 
-  const lastSemanaRecepcion = semanalRow[0]?.maxSemana ?? null;
-  const lastSemanaOc = ocRow[0]?.maxSemanaOc ?? null;
+  const maxSemana = semanalRow[0]?.maxSemana ?? null;
+  const lastFechaRecepcion = maxSemana ? isoWeekToSundayIso(maxSemana) : null;
+  const lastFechaOc = ocRow[0]?.maxFechaOc ?? null;
 
-  res.json(GetMetadataResponse.parse({ lastSyncAt, lastSemanaRecepcion, lastSemanaOc }));
+  res.json(GetMetadataResponse.parse({ lastSyncAt, lastFechaRecepcion, lastFechaOc }));
 });
 
 // ---------------------------------------------------------------------------

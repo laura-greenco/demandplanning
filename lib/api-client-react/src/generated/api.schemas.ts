@@ -306,6 +306,6 @@ export type GetOcPendientesParams = {
 
 export interface DashboardMetadata {
   lastSyncAt: string | null;
-  lastSemanaRecepcion: string | null;
-  lastSemanaOc: string | null;
+  lastFechaRecepcion: string | null;
+  lastFechaOc: string | null;
 }

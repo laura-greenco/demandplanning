@@ -315,6 +315,6 @@ export const GetOcPendientesFiltersResponse = zod.object({
 
 export const GetMetadataResponse = zod.object({
   lastSyncAt: zod.string().nullable(),
-  lastSemanaRecepcion: zod.string().nullable(),
-  lastSemanaOc: zod.string().nullable(),
+  lastFechaRecepcion: zod.string().nullable(),
+  lastFechaOc: zod.string().nullable(),
 });

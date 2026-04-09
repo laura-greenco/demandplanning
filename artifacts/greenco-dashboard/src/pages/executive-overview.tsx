@@ -190,10 +190,17 @@ function formatSyncDate(iso: string | null | undefined): string {
   }
 }
 
-function MetadataStrip({ lastSyncAt, lastSemanaRecepcion, lastSemanaOc }: {
+function formatIsoDate(ymd: string | null | undefined): string {
+  if (!ymd) return "—";
+  const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return ymd;
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+function MetadataStrip({ lastSyncAt, lastFechaRecepcion, lastFechaOc }: {
   lastSyncAt: string | null;
-  lastSemanaRecepcion: string | null;
-  lastSemanaOc: string | null;
+  lastFechaRecepcion: string | null;
+  lastFechaOc: string | null;
 }) {
   const items = [
     {
@@ -204,15 +211,15 @@ function MetadataStrip({ lastSyncAt, lastSemanaRecepcion, lastSemanaOc }: {
     },
     {
       icon: CalendarCheck,
-      label: "Último dato de recepciones",
-      value: lastSemanaRecepcion ?? "—",
-      title: "Semana más reciente con datos de fill rate / recepciones",
+      label: "Último día de recepciones",
+      value: formatIsoDate(lastFechaRecepcion),
+      title: "Fecha más reciente con datos de fill rate / recepciones",
     },
     {
       icon: FileText,
-      label: "Último dato de OCs",
-      value: lastSemanaOc ?? "—",
-      title: "Semana más reciente con datos de órdenes de compra",
+      label: "Último día de OCs",
+      value: formatIsoDate(lastFechaOc),
+      title: "Fecha más reciente con datos de órdenes de compra",
     },
   ];
 
@@ -355,8 +362,8 @@ export default function ExecutiveOverview() {
 
       <MetadataStrip
         lastSyncAt={metadata?.lastSyncAt ?? null}
-        lastSemanaRecepcion={metadata?.lastSemanaRecepcion ?? null}
-        lastSemanaOc={metadata?.lastSemanaOc ?? null}
+        lastFechaRecepcion={metadata?.lastFechaRecepcion ?? null}
+        lastFechaOc={metadata?.lastFechaOc ?? null}
       />
 
       {summary && (
