@@ -31,4 +31,4 @@ channel = "stable-25_05"
 [userenv]
 
 [userenv.shared]
-OC_SEGUIMIENTO_CSV_URL = "https://docs.google.com/spreadsheets/d/1TSDLsBnlLwmVwtS1QMuUvM4QfO3ji4leKN0MrwBUSmc/pub?gid=1673550680&single=true&output=csv"
+OC_SEGUIMIENTO_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSrisseTukDexFLg-wYyhgjJU13BOmiU5eQEpi1ZCIQs1rPNp35HUECSTgxcSTBVlsbmXC7wN6BNvc5/pub?gid=1673550680&single=true&output=csv"
