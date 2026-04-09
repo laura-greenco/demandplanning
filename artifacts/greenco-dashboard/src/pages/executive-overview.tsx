@@ -3,6 +3,7 @@ import {
   useGetDashboardSummary,
   useGetTrendData,
   useGetWeeklyData,
+  useGetDashboardMetadata,
 } from "@workspace/api-client-react";
 import { useFilters } from "@/hooks/use-filters";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,7 +12,7 @@ import { formatNumber, formatPercent } from "@/lib/formatters";
 import { isoWeekToRange, weekAxisLabel } from "@/lib/week-dates";
 import {
   TrendingUp, TrendingDown, Package, CheckCircle2, Users,
-  AlertTriangle, Minus, ArrowRight, Boxes,
+  AlertTriangle, Minus, ArrowRight, Boxes, Clock, CalendarCheck, FileText,
 } from "lucide-react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
@@ -171,6 +172,75 @@ function InsightsStrip({ summary }: { summary: any }) {
 }
 
 // ---------------------------------------------------------------------------
+// Metadata strip (last sync / last data dates)
+// ---------------------------------------------------------------------------
+
+function formatSyncDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  try {
+    const d = new Date(iso);
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const min = String(d.getMinutes()).padStart(2, "0");
+    return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+  } catch {
+    return iso;
+  }
+}
+
+function MetadataStrip({ lastSyncAt, lastSemanaRecepcion, lastSemanaOc }: {
+  lastSyncAt: string | null;
+  lastSemanaRecepcion: string | null;
+  lastSemanaOc: string | null;
+}) {
+  const items = [
+    {
+      icon: Clock,
+      label: "Última actualización",
+      value: formatSyncDate(lastSyncAt),
+      title: "Fecha y hora de la última sincronización con Google Sheets",
+    },
+    {
+      icon: CalendarCheck,
+      label: "Último dato de recepciones",
+      value: lastSemanaRecepcion ?? "—",
+      title: "Semana más reciente con datos de fill rate / recepciones",
+    },
+    {
+      icon: FileText,
+      label: "Último dato de OCs",
+      value: lastSemanaOc ?? "—",
+      title: "Semana más reciente con datos de órdenes de compra",
+    },
+  ];
+
+  return (
+    <div className="flex flex-wrap gap-3">
+      {items.map((item, i) => {
+        const Icon = item.icon;
+        return (
+          <div
+            key={i}
+            title={item.title}
+            className="flex items-center gap-2 bg-muted/30 border border-border rounded-lg px-3 py-2"
+          >
+            <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <div>
+              <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground leading-none mb-0.5">
+                {item.label}
+              </p>
+              <p className="text-xs font-semibold text-foreground leading-none">{item.value}</p>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Executive Overview page
 // ---------------------------------------------------------------------------
 
@@ -199,6 +269,8 @@ export default function ExecutiveOverview() {
   const { data: weeklyData, isLoading: isWeeklyLoading } = useGetWeeklyData({
     ...periodParams,
   });
+
+  const { data: metadata } = useGetDashboardMetadata();
 
   const isLoading = isSummaryLoading || isTrendLoading || isWeeklyLoading;
 
@@ -280,6 +352,12 @@ export default function ExecutiveOverview() {
           </div>
         )}
       </div>
+
+      <MetadataStrip
+        lastSyncAt={metadata?.lastSyncAt ?? null}
+        lastSemanaRecepcion={metadata?.lastSemanaRecepcion ?? null}
+        lastSemanaOc={metadata?.lastSemanaOc ?? null}
+      />
 
       {summary && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

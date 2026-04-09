@@ -14,6 +14,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  DashboardMetadata,
   DashboardSummary,
   FilterOptions,
   GetDashboardSummaryParams,
@@ -1211,6 +1212,47 @@ export function useGetOcPendientesFilters<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetOcPendientesFiltersQueryOptions(options);
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/dashboard/metadata
+// ---------------------------------------------------------------------------
+
+export const getDashboardMetadataUrl = () => `/api/dashboard/metadata`;
+
+export const getDashboardMetadata = async (options?: RequestInit): Promise<DashboardMetadata> =>
+  customFetch<DashboardMetadata>(getDashboardMetadataUrl(), { ...options, method: "GET" });
+
+export const getGetDashboardMetadataQueryKey = () => [getDashboardMetadataUrl()] as const;
+
+export const getGetDashboardMetadataQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDashboardMetadata>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getDashboardMetadata>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetDashboardMetadataQueryKey();
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getDashboardMetadata>>> = ({ signal }) =>
+    getDashboardMetadata({ signal, ...requestOptions });
+  return { queryKey, queryFn, staleTime: 30_000, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDashboardMetadata>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export function useGetDashboardMetadata<
+  TData = Awaited<ReturnType<typeof getDashboardMetadata>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getDashboardMetadata>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDashboardMetadataQueryOptions(options);
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
   return { ...query, queryKey: queryOptions.queryKey };
 }

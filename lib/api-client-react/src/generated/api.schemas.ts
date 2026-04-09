@@ -303,3 +303,9 @@ export type GetOcPendientesParams = {
   fecha_entrega_from?: string;
   fecha_entrega_to?: string;
 };
+
+export interface DashboardMetadata {
+  lastSyncAt: string | null;
+  lastSemanaRecepcion: string | null;
+  lastSemanaOc: string | null;
+}

@@ -4,6 +4,7 @@ import {
   dashSemanalProveedorTable,
   dashMarcaConservaTable,
   dashSkuTable,
+  dashOcCabeceraTable,
 } from "@workspace/db";
 import {
   GetDashboardSummaryResponse,
@@ -17,8 +18,10 @@ import {
   GetSkuDataQueryParams,
   GetSkuDataResponse,
   GetFilterOptionsResponse,
+  GetMetadataResponse,
 } from "@workspace/api-zod";
-import { and, eq, gte, lte, inArray } from "drizzle-orm";
+import { and, eq, gte, lte, inArray, max } from "drizzle-orm";
+import { lastSyncAt } from "../services/sheetsSync";
 
 const router: IRouter = Router();
 
@@ -311,6 +314,22 @@ router.get("/dashboard/filters", async (req, res): Promise<void> => {
   const conservaciones = [...new Set(marcaRows.map((r) => r.conservacionNormalizada).filter(Boolean))].sort();
 
   res.json(GetFilterOptionsResponse.parse({ proveedores, semanas, meses, anios, marcas, conservaciones }));
+});
+
+// ---------------------------------------------------------------------------
+// GET /dashboard/metadata
+// ---------------------------------------------------------------------------
+
+router.get("/dashboard/metadata", async (req, res): Promise<void> => {
+  const [semanalRow, ocRow] = await Promise.all([
+    db.select({ maxSemana: max(dashSemanalProveedorTable.semana) }).from(dashSemanalProveedorTable),
+    db.select({ maxSemanaOc: max(dashOcCabeceraTable.semanaOc) }).from(dashOcCabeceraTable),
+  ]);
+
+  const lastSemanaRecepcion = semanalRow[0]?.maxSemana ?? null;
+  const lastSemanaOc = ocRow[0]?.maxSemanaOc ?? null;
+
+  res.json(GetMetadataResponse.parse({ lastSyncAt, lastSemanaRecepcion, lastSemanaOc }));
 });
 
 // ---------------------------------------------------------------------------

@@ -620,6 +620,8 @@ export async function syncOcPendientesVencidas(): Promise<{ inserted: number; sk
   return { inserted: records.length, skipped: false };
 }
 
+export let lastSyncAt: string | null = null;
+
 export async function syncAll(): Promise<{
   semanalProveedor: { inserted: number };
   marcaConserva: { inserted: number };
@@ -640,12 +642,15 @@ export async function syncAll(): Promise<{
     syncOcPendientesVencidas(),
   ]);
 
+  const syncedAt = new Date().toISOString();
+  lastSyncAt = syncedAt;
+
   return {
     semanalProveedor,
     marcaConserva,
     sku,
     ocSeguimiento,
     ocPendientesVencidas,
-    syncedAt: new Date().toISOString(),
+    syncedAt,
   };
 }
