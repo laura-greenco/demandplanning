@@ -310,4 +310,5 @@ export const GetOcPendientesFiltersResponse = zod.object({
   proveedores: zod.array(zod.string()),
   marcas: zod.array(zod.string()),
   estados: zod.array(zod.string()),
+  fechas: zod.array(zod.string()),
 });

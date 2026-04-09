@@ -120,6 +120,12 @@ function NoDataState() {
   );
 }
 
+const MESES: Record<string, string> = {
+  "01": "Enero", "02": "Febrero", "03": "Marzo", "04": "Abril",
+  "05": "Mayo", "06": "Junio", "07": "Julio", "08": "Agosto",
+  "09": "Septiembre", "10": "Octubre", "11": "Noviembre", "12": "Diciembre",
+};
+
 // ---------------------------------------------------------------------------
 // Main page
 // ---------------------------------------------------------------------------
@@ -128,8 +134,10 @@ export default function OcPendientes() {
   const [proveedor, setProveedor] = useState("");
   const [marca, setMarca] = useState("");
   const [estadoPendiente, setEstadoPendiente] = useState("");
-  const [fechaEntregaFrom, setFechaEntregaFrom] = useState("");
-  const [fechaEntregaTo, setFechaEntregaTo] = useState("");
+  const [fechaEntregaFrom, setFechaEntregaFrom] = useState("2026-01-01");
+  const [fechaEntregaTo, setFechaEntregaTo] = useState("2026-12-31");
+  const [selectedYear, setSelectedYear] = useState("2026");
+  const [selectedMonth, setSelectedMonth] = useState("");
 
   const filterParams = {
     proveedor: proveedor || undefined,
@@ -143,12 +151,44 @@ export default function OcPendientes() {
   const { data: tableData, isLoading: isTableLoading } = useGetOcPendientesTable(filterParams);
   const { data: filterOptions } = useGetOcPendientesFilters();
 
+  const allFechas = filterOptions?.fechas ?? [];
+  const availableYears = [...new Set(allFechas.map((f) => f.slice(0, 4)))].sort().reverse();
+  const availableMonths = selectedYear
+    ? [...new Set(allFechas.filter((f) => f.startsWith(selectedYear)).map((f) => f.slice(5, 7)))].sort()
+    : [];
+
+  function applyYearMonthRange(year: string, month: string) {
+    if (!year) { setFechaEntregaFrom(""); setFechaEntregaTo(""); return; }
+    if (!month) {
+      setFechaEntregaFrom(`${year}-01-01`);
+      setFechaEntregaTo(`${year}-12-31`);
+    } else {
+      const lastDay = new Date(parseInt(year), parseInt(month), 0).getDate();
+      setFechaEntregaFrom(`${year}-${month}-01`);
+      setFechaEntregaTo(`${year}-${month}-${String(lastDay).padStart(2, "0")}`);
+    }
+  }
+
+  function handleYearChange(year: string) {
+    const y = year === "__all__" ? "" : year;
+    setSelectedYear(y);
+    setSelectedMonth("");
+    applyYearMonthRange(y, "");
+  }
+
+  function handleMonthChange(month: string) {
+    const m = month === "__all__" ? "" : month;
+    setSelectedMonth(m);
+    applyYearMonthRange(selectedYear, m);
+  }
+
   const hasData    = summary?.hasData ?? false;
-  const hasFilters = !!(proveedor || marca || estadoPendiente || fechaEntregaFrom || fechaEntregaTo);
+  const hasFilters = !!(selectedYear || selectedMonth || proveedor || marca || estadoPendiente || fechaEntregaFrom || fechaEntregaTo);
 
   const clearFilters = () => {
     setProveedor(""); setMarca(""); setEstadoPendiente("");
     setFechaEntregaFrom(""); setFechaEntregaTo("");
+    setSelectedYear(""); setSelectedMonth("");
   };
 
   return (
@@ -161,66 +201,92 @@ export default function OcPendientes() {
         </p>
       </div>
 
-      {/* Filter bar */}
-      <div className="flex flex-wrap items-center gap-2.5 bg-muted/20 border border-border rounded-lg px-4 py-3">
-        {/* Fecha entrega range */}
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground font-medium shrink-0">Entrega desde</span>
-          <input
-            type="date"
-            value={fechaEntregaFrom}
-            onChange={(e) => setFechaEntregaFrom(e.target.value)}
-            className="h-7 rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
-          />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground font-medium shrink-0">hasta</span>
-          <input
-            type="date"
-            value={fechaEntregaTo}
-            onChange={(e) => setFechaEntregaTo(e.target.value)}
-            className="h-7 rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
-          />
-        </div>
+      {/* Filter bar — two rows */}
+      <div className="bg-muted/20 border border-border rounded-lg px-4 py-3 space-y-2.5">
+        {/* Row 1: Period */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-xs font-semibold text-muted-foreground shrink-0 w-12">Período</span>
 
-        <div className="w-px h-5 bg-border" />
-
-        {/* Estado */}
-        <Select value={estadoPendiente || "__all__"} onValueChange={(v) => setEstadoPendiente(v === "__all__" ? "" : v)}>
-          <SelectTrigger className="h-7 text-xs bg-background w-40"><SelectValue placeholder="Todos los estados" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">Todos los estados</SelectItem>
-            {(filterOptions?.estados ?? ["SIN_ENTREGA", "ENTREGA_PARCIAL"]).map((e) => (
-              <SelectItem key={e} value={e}>{e === "SIN_ENTREGA" ? "Sin entrega" : "Entrega parcial"}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        {/* Proveedor */}
-        <Select value={proveedor || "__all__"} onValueChange={(v) => setProveedor(v === "__all__" ? "" : v)}>
-          <SelectTrigger className="h-7 text-xs bg-background w-48"><SelectValue placeholder="Todos los proveedores" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">Todos los proveedores</SelectItem>
-            {(filterOptions?.proveedores ?? []).map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-          </SelectContent>
-        </Select>
-
-        {/* Marca */}
-        {(filterOptions?.marcas ?? []).length > 0 && (
-          <Select value={marca || "__all__"} onValueChange={(v) => setMarca(v === "__all__" ? "" : v)}>
-            <SelectTrigger className="h-7 text-xs bg-background w-36"><SelectValue placeholder="Todas las marcas" /></SelectTrigger>
+          <Select value={selectedYear || "__all__"} onValueChange={handleYearChange}>
+            <SelectTrigger className="h-7 text-xs bg-background w-24"><SelectValue placeholder="Año" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="__all__">Todas las marcas</SelectItem>
-              {filterOptions!.marcas.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+              <SelectItem value="__all__">Todos</SelectItem>
+              {availableYears.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}
             </SelectContent>
           </Select>
-        )}
 
-        {hasFilters && (
-          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground">
-            <X className="w-3 h-3 mr-1" />Limpiar
-          </Button>
-        )}
+          {selectedYear && (
+            <Select value={selectedMonth || "__all__"} onValueChange={handleMonthChange}>
+              <SelectTrigger className="h-7 text-xs bg-background w-36"><SelectValue placeholder="Mes" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">Todos los meses</SelectItem>
+                {availableMonths.map((m) => (
+                  <SelectItem key={m} value={m}>{MESES[m] ?? m}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
+          <div className="w-px h-5 bg-border" />
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground font-medium shrink-0">Entrega desde</span>
+            <input
+              type="date"
+              value={fechaEntregaFrom}
+              onChange={(e) => { setFechaEntregaFrom(e.target.value); setSelectedYear(""); setSelectedMonth(""); }}
+              className="h-7 rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground font-medium shrink-0">hasta</span>
+            <input
+              type="date"
+              value={fechaEntregaTo}
+              onChange={(e) => { setFechaEntregaTo(e.target.value); setSelectedYear(""); setSelectedMonth(""); }}
+              className="h-7 rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+        </div>
+
+        {/* Row 2: Dimension filters */}
+        <div className="flex flex-wrap items-center gap-2.5 border-t border-border/40 pt-2.5">
+          <span className="text-xs font-semibold text-muted-foreground shrink-0 w-12">Filtros</span>
+
+          <Select value={estadoPendiente || "__all__"} onValueChange={(v) => setEstadoPendiente(v === "__all__" ? "" : v)}>
+            <SelectTrigger className="h-7 text-xs bg-background w-40"><SelectValue placeholder="Todos los estados" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">Todos los estados</SelectItem>
+              {(filterOptions?.estados ?? ["SIN_ENTREGA", "ENTREGA_PARCIAL"]).map((e) => (
+                <SelectItem key={e} value={e}>{e === "SIN_ENTREGA" ? "Sin entrega" : "Entrega parcial"}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={proveedor || "__all__"} onValueChange={(v) => setProveedor(v === "__all__" ? "" : v)}>
+            <SelectTrigger className="h-7 text-xs bg-background w-48"><SelectValue placeholder="Todos los proveedores" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">Todos los proveedores</SelectItem>
+              {(filterOptions?.proveedores ?? []).map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+            </SelectContent>
+          </Select>
+
+          {(filterOptions?.marcas ?? []).length > 0 && (
+            <Select value={marca || "__all__"} onValueChange={(v) => setMarca(v === "__all__" ? "" : v)}>
+              <SelectTrigger className="h-7 text-xs bg-background w-36"><SelectValue placeholder="Todas las marcas" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">Todas las marcas</SelectItem>
+                {filterOptions!.marcas.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+
+          {hasFilters && (
+            <Button variant="ghost" size="sm" onClick={clearFilters} className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground">
+              <X className="w-3 h-3 mr-1" />Limpiar
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* No data */}

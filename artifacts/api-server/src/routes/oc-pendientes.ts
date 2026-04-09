@@ -12,6 +12,15 @@ const router: IRouter = Router();
 
 type Row = typeof dashOcPendientesVencidasTable.$inferSelect;
 
+// Normalize DD/MM/YYYY or YYYY-MM-DD → YYYY-MM-DD for safe string comparison
+function toIso(d: string | null): string | null {
+  if (!d) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  const parts = d.split("/");
+  if (parts.length === 3) return `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
+  return null;
+}
+
 function filterRows(
   rows: Row[],
   {
@@ -25,8 +34,9 @@ function filterRows(
     if (proveedor      && r.proveedor      !== proveedor)      return false;
     if (marca          && r.marca          !== marca)          return false;
     if (estadoPendiente&& r.estadoPendiente!== estadoPendiente)return false;
-    if (fechaEntregaFrom && r.fechaEntrega && r.fechaEntrega < fechaEntregaFrom) return false;
-    if (fechaEntregaTo   && r.fechaEntrega && r.fechaEntrega > fechaEntregaTo)   return false;
+    const fechaIso = toIso(r.fechaEntrega);
+    if (fechaEntregaFrom && fechaIso && fechaIso < fechaEntregaFrom) return false;
+    if (fechaEntregaTo   && fechaIso && fechaIso > fechaEntregaTo)   return false;
     return true;
   });
 }
@@ -127,7 +137,9 @@ router.get("/oc-pendientes/filters", async (req, res): Promise<void> => {
   const marcas      = [...new Set(all.map((r) => r.marca).filter(Boolean))].sort() as string[];
   const estados     = [...new Set(all.map((r) => r.estadoPendiente).filter(Boolean))].sort() as string[];
 
-  res.json(GetOcPendientesFiltersResponse.parse({ proveedores, marcas, estados }));
+  const fechas = [...new Set(all.map((r) => toIso(r.fechaEntrega)).filter(Boolean))].sort() as string[];
+
+  res.json(GetOcPendientesFiltersResponse.parse({ proveedores, marcas, estados, fechas }));
 });
 
 export default router;
