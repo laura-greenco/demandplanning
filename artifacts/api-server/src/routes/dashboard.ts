@@ -20,8 +20,10 @@ import {
   GetSkuDataResponse,
   GetFilterOptionsResponse,
   GetMetadataResponse,
+  GetSkuWeeklyDataQueryParams,
+  GetSkuWeeklyDataResponse,
 } from "@workspace/api-zod";
-import { and, eq, gte, lte, inArray, max } from "drizzle-orm";
+import { and, eq, gte, lte, inArray, max, sum } from "drizzle-orm";
 import { lastSyncAt } from "../services/sheetsSync";
 
 const router: IRouter = Router();
@@ -315,6 +317,47 @@ router.get("/dashboard/filters", async (req, res): Promise<void> => {
   const conservaciones = [...new Set(marcaRows.map((r) => r.conservacionNormalizada).filter(Boolean))].sort();
 
   res.json(GetFilterOptionsResponse.parse({ proveedores, semanas, meses, anios, marcas, conservaciones }));
+});
+
+// ---------------------------------------------------------------------------
+// GET /dashboard/sku-weekly  — weekly fill rate for one specific cod_modelo_base
+// ---------------------------------------------------------------------------
+
+router.get("/dashboard/sku-weekly", async (req, res): Promise<void> => {
+  const parsed = GetSkuWeeklyDataQueryParams.safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const { cod_modelo_base, semana_from, semana_to } = parsed.data;
+
+  const conditions = [eq(dashOcDetalleTable.codModeloBase, cod_modelo_base)];
+  if (semana_from) conditions.push(gte(dashOcDetalleTable.semanaOc, semana_from));
+  if (semana_to) conditions.push(lte(dashOcDetalleTable.semanaOc, semana_to));
+
+  const rows = await db
+    .select({
+      semana: dashOcDetalleTable.semanaOc,
+      unidadesPedidas: sum(dashOcDetalleTable.cantidadPedida),
+      unidadesRecibidas: sum(dashOcDetalleTable.cantidadRecibida),
+    })
+    .from(dashOcDetalleTable)
+    .where(and(...conditions))
+    .groupBy(dashOcDetalleTable.semanaOc)
+    .orderBy(dashOcDetalleTable.semanaOc);
+
+  const result = rows
+    .filter((r) => r.semana)
+    .map((r) => {
+      const pedidas = Number(r.unidadesPedidas ?? 0);
+      const recibidas = Number(r.unidadesRecibidas ?? 0);
+      return {
+        semana: r.semana!,
+        unidadesPedidas: pedidas,
+        unidadesRecibidas: recibidas,
+        fillRate: pedidas > 0 ? recibidas / pedidas : 0,
+      };
+    });
+
+  res.json(GetSkuWeeklyDataResponse.parse(result));
 });
 
 // ---------------------------------------------------------------------------

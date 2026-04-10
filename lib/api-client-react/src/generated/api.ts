@@ -24,6 +24,7 @@ import type {
   GetOcTableParams,
   GetOcTrendParams,
   GetSkuDataParams,
+  GetSkuWeeklyDataParams,
   GetTrendDataParams,
   GetWeeklyDataParams,
   HealthStatus,
@@ -36,6 +37,7 @@ import type {
   OcTableRow,
   OcTrendPoint,
   SkuRow,
+  SkuWeeklyPoint,
   TrendDataPoint,
   WeeklyProviderRow,
 } from "./api.schemas";
@@ -1217,6 +1219,62 @@ export function useGetOcPendientesFilters<
 }
 
 // ---------------------------------------------------------------------------
+// GET /api/dashboard/sku-weekly
+// ---------------------------------------------------------------------------
+
+export const getSkuWeeklyDataUrl = (params: GetSkuWeeklyDataParams) => {
+  const qs = new URLSearchParams();
+  qs.set("cod_modelo_base", params.cod_modelo_base);
+  if (params.semana_from) qs.set("semana_from", params.semana_from);
+  if (params.semana_to) qs.set("semana_to", params.semana_to);
+  return `/api/dashboard/sku-weekly?${qs.toString()}`;
+};
+
+export const getSkuWeeklyData = async (
+  params: GetSkuWeeklyDataParams,
+  options?: RequestInit,
+): Promise<SkuWeeklyPoint[]> =>
+  customFetch<SkuWeeklyPoint[]>(getSkuWeeklyDataUrl(params), { ...options, method: "GET" });
+
+export const getGetSkuWeeklyDataQueryKey = (params: GetSkuWeeklyDataParams) =>
+  [getSkuWeeklyDataUrl(params)] as const;
+
+export const getGetSkuWeeklyDataQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSkuWeeklyData>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetSkuWeeklyDataParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getSkuWeeklyData>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetSkuWeeklyDataQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSkuWeeklyData>>> = ({ signal }) =>
+    getSkuWeeklyData(params, { signal, ...requestOptions });
+  return { queryKey, queryFn, staleTime: 30_000, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSkuWeeklyData>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export function useGetSkuWeeklyData<
+  TData = Awaited<ReturnType<typeof getSkuWeeklyData>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetSkuWeeklyDataParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getSkuWeeklyData>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSkuWeeklyDataQueryOptions(params, options);
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
 // GET /api/dashboard/metadata
 // ---------------------------------------------------------------------------
 

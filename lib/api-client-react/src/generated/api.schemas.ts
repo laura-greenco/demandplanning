@@ -304,6 +304,19 @@ export type GetOcPendientesParams = {
   fecha_entrega_to?: string;
 };
 
+export interface SkuWeeklyPoint {
+  semana: string;
+  unidadesPedidas: number;
+  unidadesRecibidas: number;
+  fillRate: number;
+}
+
+export type GetSkuWeeklyDataParams = {
+  cod_modelo_base: string;
+  semana_from?: string;
+  semana_to?: string;
+};
+
 export interface DashboardMetadata {
   lastSyncAt: string | null;
   lastFechaRecepcion: string | null;

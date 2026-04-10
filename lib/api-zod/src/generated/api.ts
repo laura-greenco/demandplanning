@@ -313,6 +313,19 @@ export const GetOcPendientesFiltersResponse = zod.object({
   fechas: zod.array(zod.string()),
 });
 
+export const GetSkuWeeklyDataQueryParams = zod.object({
+  cod_modelo_base: zod.string(),
+  semana_from: zod.coerce.string().optional(),
+  semana_to: zod.coerce.string().optional(),
+});
+
+export const GetSkuWeeklyDataResponse = zod.array(zod.object({
+  semana: zod.string(),
+  unidadesPedidas: zod.number(),
+  unidadesRecibidas: zod.number(),
+  fillRate: zod.number(),
+}));
+
 export const GetMetadataResponse = zod.object({
   lastSyncAt: zod.string().nullable(),
   lastFechaRecepcion: zod.string().nullable(),

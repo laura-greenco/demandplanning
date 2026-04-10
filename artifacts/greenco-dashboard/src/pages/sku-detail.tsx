@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useGetSkuData, useGetWeeklyData } from "@workspace/api-client-react";
+import { useGetSkuData, useGetSkuWeeklyData } from "@workspace/api-client-react";
 import { useFilters } from "@/hooks/use-filters";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,9 +78,8 @@ function TrendTooltip({ active, payload }: any) {
 function SkuEvolutionPanel({ sku, onClose, semanaFrom, semanaTo }: {
   sku: SkuRow; onClose: () => void; semanaFrom?: string; semanaTo?: string;
 }) {
-  const { data: weeklyData, isLoading } = useGetWeeklyData({
-    proveedor: sku.proveedor,
-    marca: sku.marcaNormalizada || undefined,
+  const { data: weeklyData, isLoading } = useGetSkuWeeklyData({
+    cod_modelo_base: sku.codModeloBase,
     semana_from: semanaFrom || undefined,
     semana_to: semanaTo || undefined,
   });
@@ -141,11 +140,11 @@ function SkuEvolutionPanel({ sku, onClose, semanaFrom, semanaTo }: {
           </div>
         </div>
 
-        {/* Weekly evolution chart for marca + proveedor */}
+        {/* Weekly evolution chart for this specific SKU */}
         <div className="mb-2">
           <p className="text-sm font-semibold mb-1">Evolución semanal del fill rate</p>
           <p className="text-xs text-muted-foreground mb-4">
-            Fill rate por semana · <span className="font-medium">{sku.marcaNormalizada}</span>
+            Fill rate por semana · <span className="font-mono font-medium">{sku.codModeloBase}</span>
             {" "}· <span className="font-medium">{sku.proveedor}</span>
           </p>
         </div>
