@@ -4,6 +4,7 @@ import dashboardRouter from "./dashboard";
 import syncRouter from "./sync";
 import ocRouter from "./oc";
 import ocPendientesRouter from "./oc-pendientes";
+import quiebresRouter from "./quiebres";
 
 const router: IRouter = Router();
 
@@ -12,5 +13,6 @@ router.use(dashboardRouter);
 router.use(syncRouter);
 router.use(ocRouter);
 router.use(ocPendientesRouter);
+router.use(quiebresRouter);
 
 export default router;

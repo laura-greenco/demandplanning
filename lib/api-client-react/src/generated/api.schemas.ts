@@ -322,3 +322,45 @@ export interface DashboardMetadata {
   lastFechaRecepcion: string | null;
   lastFechaOc: string | null;
 }
+
+export interface QuiebresSummary {
+  emitirOc: number;
+  reclamarEntrega: number;
+  actualizarLt: number;
+  ajustarSs: number;
+  totalArticulos: number;
+  totalUnidades: number;
+  proveedoresAfectados: number;
+  articuloMasUrgenteCod: string | null;
+  articuloMasUrgenteDesc: string | null;
+  hasData: boolean;
+}
+
+export interface QuiebresTableRow {
+  proveedor: string;
+  codModelo: string;
+  descripcion: string;
+  categoria: string;
+  ventaSemanal: number;
+  leadTimeDias: number;
+  stockSeguridad: number;
+  stockMaximo: number;
+  cantidadPendienteOc: number;
+  cantidadAPedir: number;
+  accionSugerida: string;
+}
+
+export interface QuiebresFilters {
+  proveedores: string[];
+  categorias: string[];
+}
+
+export type GetQuiebresSummaryParams = {
+  proveedor?: string;
+  categoria?: string;
+};
+
+export type GetQuiebresTableParams = {
+  proveedor?: string;
+  categoria?: string;
+};

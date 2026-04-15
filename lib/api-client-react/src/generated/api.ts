@@ -36,6 +36,11 @@ import type {
   OcSummary,
   OcTableRow,
   OcTrendPoint,
+  QuiebresFilters,
+  QuiebresSummary,
+  QuiebresTableRow,
+  GetQuiebresSummaryParams,
+  GetQuiebresTableParams,
   SkuRow,
   SkuWeeklyPoint,
   TrendDataPoint,
@@ -1311,6 +1316,161 @@ export function useGetDashboardMetadata<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetDashboardMetadataQueryOptions(options);
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/quiebres/summary
+// ---------------------------------------------------------------------------
+
+export const getQuiebresSummaryUrl = (params?: GetQuiebresSummaryParams) => {
+  const qs = new URLSearchParams();
+  if (params?.proveedor) qs.set("proveedor", params.proveedor);
+  if (params?.categoria) qs.set("categoria", params.categoria);
+  const q = qs.toString();
+  return `/api/quiebres/summary${q ? `?${q}` : ""}`;
+};
+
+export const getQuiebresSummary = async (
+  params?: GetQuiebresSummaryParams,
+  options?: RequestInit,
+): Promise<QuiebresSummary> =>
+  customFetch<QuiebresSummary>(getQuiebresSummaryUrl(params), { ...options, method: "GET" });
+
+export const getGetQuiebresSummaryQueryKey = (params?: GetQuiebresSummaryParams) =>
+  [getQuiebresSummaryUrl(params)] as const;
+
+export const getGetQuiebresSummaryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getQuiebresSummary>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetQuiebresSummaryParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getQuiebresSummary>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetQuiebresSummaryQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getQuiebresSummary>>> = ({ signal }) =>
+    getQuiebresSummary(params, { signal, ...requestOptions });
+  return { queryKey, queryFn, staleTime: 30_000, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getQuiebresSummary>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export function useGetQuiebresSummary<
+  TData = Awaited<ReturnType<typeof getQuiebresSummary>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetQuiebresSummaryParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getQuiebresSummary>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetQuiebresSummaryQueryOptions(params, options);
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/quiebres/table
+// ---------------------------------------------------------------------------
+
+export const getQuiebresTableUrl = (params?: GetQuiebresTableParams) => {
+  const qs = new URLSearchParams();
+  if (params?.proveedor) qs.set("proveedor", params.proveedor);
+  if (params?.categoria) qs.set("categoria", params.categoria);
+  const q = qs.toString();
+  return `/api/quiebres/table${q ? `?${q}` : ""}`;
+};
+
+export const getQuiebresTable = async (
+  params?: GetQuiebresTableParams,
+  options?: RequestInit,
+): Promise<QuiebresTableRow[]> =>
+  customFetch<QuiebresTableRow[]>(getQuiebresTableUrl(params), { ...options, method: "GET" });
+
+export const getGetQuiebresTableQueryKey = (params?: GetQuiebresTableParams) =>
+  [getQuiebresTableUrl(params)] as const;
+
+export const getGetQuiebresTableQueryOptions = <
+  TData = Awaited<ReturnType<typeof getQuiebresTable>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetQuiebresTableParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getQuiebresTable>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetQuiebresTableQueryKey(params);
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getQuiebresTable>>> = ({ signal }) =>
+    getQuiebresTable(params, { signal, ...requestOptions });
+  return { queryKey, queryFn, staleTime: 30_000, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getQuiebresTable>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export function useGetQuiebresTable<
+  TData = Awaited<ReturnType<typeof getQuiebresTable>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetQuiebresTableParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getQuiebresTable>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetQuiebresTableQueryOptions(params, options);
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/quiebres/filters
+// ---------------------------------------------------------------------------
+
+export const getQuiebresFiltersUrl = () => `/api/quiebres/filters`;
+
+export const getQuiebresFilters = async (options?: RequestInit): Promise<QuiebresFilters> =>
+  customFetch<QuiebresFilters>(getQuiebresFiltersUrl(), { ...options, method: "GET" });
+
+export const getGetQuiebresFiltersQueryKey = () => [getQuiebresFiltersUrl()] as const;
+
+export const getGetQuiebresFiltersQueryOptions = <
+  TData = Awaited<ReturnType<typeof getQuiebresFilters>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getQuiebresFilters>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetQuiebresFiltersQueryKey();
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getQuiebresFilters>>> = ({ signal }) =>
+    getQuiebresFilters({ signal, ...requestOptions });
+  return { queryKey, queryFn, staleTime: 30_000, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getQuiebresFilters>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export function useGetQuiebresFilters<
+  TData = Awaited<ReturnType<typeof getQuiebresFilters>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getQuiebresFilters>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetQuiebresFiltersQueryOptions(options);
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
   return { ...query, queryKey: queryOptions.queryKey };
 }

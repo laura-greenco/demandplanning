@@ -1,0 +1,135 @@
+import { Router, type IRouter } from "express";
+import { db, factPlanAccionTable } from "@workspace/db";
+import {
+  GetQuiebresSummaryQueryParams,
+  GetQuiebresSummaryResponse,
+  GetQuiebresTableQueryParams,
+  GetQuiebresTableResponse,
+  GetQuiebresFiltersResponse,
+} from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+type Row = typeof factPlanAccionTable.$inferSelect;
+
+function filterRows(
+  rows: Row[],
+  { proveedor, categoria }: { proveedor?: string; categoria?: string },
+): Row[] {
+  return rows.filter((r) => {
+    if (proveedor && r.proveedor !== proveedor) return false;
+    if (categoria && r.categoria !== categoria) return false;
+    return true;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// GET /quiebres/summary
+// ---------------------------------------------------------------------------
+
+router.get("/quiebres/summary", async (req, res): Promise<void> => {
+  const parsed = GetQuiebresSummaryQueryParams.safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const { proveedor, categoria } = parsed.data;
+
+  const all = await db.select().from(factPlanAccionTable);
+
+  if (all.length === 0) {
+    res.json(GetQuiebresSummaryResponse.parse({
+      emitirOc: 0,
+      reclamarEntrega: 0,
+      actualizarLt: 0,
+      ajustarSs: 0,
+      totalArticulos: 0,
+      totalUnidades: 0,
+      proveedoresAfectados: 0,
+      articuloMasUrgenteCod: null,
+      articuloMasUrgenteDesc: null,
+      hasData: false,
+    }));
+    return;
+  }
+
+  const rows = filterRows(all, { proveedor, categoria });
+
+  const emitirOc       = rows.filter((r) => r.accionSugerida === "EMITIR_OC").length;
+  const reclamarEntrega= rows.filter((r) => r.accionSugerida === "RECLAMAR_ENTREGA").length;
+  const totalUnidades  = rows.reduce((s, r) => s + (r.cantidadAPedir ?? 0), 0);
+  const proveedores    = new Set(rows.map((r) => r.proveedor).filter(Boolean));
+
+  const urgente = rows
+    .slice()
+    .sort((a, b) => {
+      const aR = a.accionSugerida === "RECLAMAR_ENTREGA" ? 0 : 1;
+      const bR = b.accionSugerida === "RECLAMAR_ENTREGA" ? 0 : 1;
+      if (aR !== bR) return aR - bR;
+      return (b.cantidadAPedir ?? 0) - (a.cantidadAPedir ?? 0);
+    })[0] ?? null;
+
+  res.json(GetQuiebresSummaryResponse.parse({
+    emitirOc,
+    reclamarEntrega,
+    actualizarLt:           0,
+    ajustarSs:              0,
+    totalArticulos:         rows.length,
+    totalUnidades,
+    proveedoresAfectados:   proveedores.size,
+    articuloMasUrgenteCod:  urgente?.codModelo ?? null,
+    articuloMasUrgenteDesc: urgente?.descripcion ?? null,
+    hasData:                all.length > 0,
+  }));
+});
+
+// ---------------------------------------------------------------------------
+// GET /quiebres/table
+// ---------------------------------------------------------------------------
+
+router.get("/quiebres/table", async (req, res): Promise<void> => {
+  const parsed = GetQuiebresTableQueryParams.safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const { proveedor, categoria } = parsed.data;
+
+  const all  = await db.select().from(factPlanAccionTable);
+  const rows = filterRows(all, { proveedor, categoria });
+
+  const sorted = rows.slice().sort((a, b) => {
+    if (a.proveedor !== b.proveedor) return (a.proveedor ?? "").localeCompare(b.proveedor ?? "");
+    const aR = a.accionSugerida === "RECLAMAR_ENTREGA" ? 0 : 1;
+    const bR = b.accionSugerida === "RECLAMAR_ENTREGA" ? 0 : 1;
+    if (aR !== bR) return aR - bR;
+    return (b.cantidadAPedir ?? 0) - (a.cantidadAPedir ?? 0);
+  });
+
+  res.json(GetQuiebresTableResponse.parse(
+    sorted.map((r) => ({
+      proveedor:           r.proveedor ?? "",
+      codModelo:           r.codModelo ?? "",
+      descripcion:         r.descripcion ?? "",
+      categoria:           r.categoria ?? "",
+      ventaSemanal:        r.ventaSemanal ?? 0,
+      leadTimeDias:        r.leadTimeDias ?? 0,
+      stockSeguridad:      r.stockSeguridad ?? 0,
+      stockMaximo:         r.stockMaximo ?? 0,
+      cantidadPendienteOc: r.cantidadPendienteOc ?? 0,
+      cantidadAPedir:      r.cantidadAPedir ?? 0,
+      accionSugerida:      r.accionSugerida ?? "",
+    }))
+  ));
+});
+
+// ---------------------------------------------------------------------------
+// GET /quiebres/filters
+// ---------------------------------------------------------------------------
+
+router.get("/quiebres/filters", async (_req, res): Promise<void> => {
+  const all = await db.select().from(factPlanAccionTable);
+
+  const proveedores = [...new Set(all.map((r) => r.proveedor).filter(Boolean) as string[])].sort();
+  const categorias  = [...new Set(all.map((r) => r.categoria).filter(Boolean) as string[])].sort();
+
+  res.json(GetQuiebresFiltersResponse.parse({ proveedores, categorias }));
+});
+
+export default router;

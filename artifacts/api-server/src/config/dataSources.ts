@@ -12,4 +12,6 @@ export const DATA_SOURCES = {
   ocRecepciones: process.env.OC_RECEPCIONES_CSV_URL ?? "",
   // Overdue pending OCs — pre-modeled by Apps Script
   ocPendientesVencidas: process.env.OC_PENDIENTES_VENCIDAS_CSV_URL ?? "",
+  // Quiebres / Plan de acción — pre-modeled by Apps Script
+  factPlanAccion: process.env.FACT_PLAN_ACCION_CSV_URL ?? "",
 } as const;

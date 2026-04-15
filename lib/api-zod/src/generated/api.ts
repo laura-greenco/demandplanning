@@ -331,3 +331,51 @@ export const GetMetadataResponse = zod.object({
   lastFechaRecepcion: zod.string().nullable(),
   lastFechaOc: zod.string().nullable(),
 });
+
+// ---------------------------------------------------------------------------
+// Quiebres / Plan de acción
+// ---------------------------------------------------------------------------
+
+export const GetQuiebresSummaryQueryParams = zod.object({
+  proveedor: zod.coerce.string().optional(),
+  categoria: zod.coerce.string().optional(),
+});
+
+export const GetQuiebresSummaryResponse = zod.object({
+  emitirOc: zod.number(),
+  reclamarEntrega: zod.number(),
+  actualizarLt: zod.number(),
+  ajustarSs: zod.number(),
+  totalArticulos: zod.number(),
+  totalUnidades: zod.number(),
+  proveedoresAfectados: zod.number(),
+  articuloMasUrgenteCod: zod.string().nullable(),
+  articuloMasUrgenteDesc: zod.string().nullable(),
+  hasData: zod.boolean(),
+});
+
+export const GetQuiebresTableQueryParams = zod.object({
+  proveedor: zod.coerce.string().optional(),
+  categoria: zod.coerce.string().optional(),
+});
+
+export const GetQuiebresTableRowSchema = zod.object({
+  proveedor: zod.string(),
+  codModelo: zod.string(),
+  descripcion: zod.string(),
+  categoria: zod.string(),
+  ventaSemanal: zod.number(),
+  leadTimeDias: zod.number(),
+  stockSeguridad: zod.number(),
+  stockMaximo: zod.number(),
+  cantidadPendienteOc: zod.number(),
+  cantidadAPedir: zod.number(),
+  accionSugerida: zod.string(),
+});
+
+export const GetQuiebresTableResponse = zod.array(GetQuiebresTableRowSchema);
+
+export const GetQuiebresFiltersResponse = zod.object({
+  proveedores: zod.array(zod.string()),
+  categorias: zod.array(zod.string()),
+});

@@ -1,0 +1,196 @@
+Quiero conectar el front de quiebres/plan de acción a los datos que ya procesa Google Sheets.
+
+Fuente principal
+
+El backend debe leer estas hojas del Google Sheet:
+
+fact_quiebres_base
+fact_plan_accion
+
+Opcional para futuras vistas:
+
+fact_oc_pendientes_vencidas
+fact_fill_rate
+1. Hoja fact_quiebres_base
+
+Cada fila representa un cod_modelo activo.
+
+Columnas:
+
+cod_modelo
+descripcion
+proveedor
+marca
+conservacion
+familia
+rubro
+categoria
+stock_disponible
+esta_quebrado
+venta_4_semanas
+venta_semanal
+stock_seguridad
+stock_maximo
+lead_time_dias
+cantidad_pendiente_oc
+tiene_oc_pendiente
+cantidad_a_pedir
+accion_sugerida
+Reglas de negocio ya resueltas en esta hoja
+artículo activo = no bloqueado
+llave SKU = cod_modelo
+quiebre = stock_disponible <= 0
+cantidad_a_pedir = max(stock_maximo - stock_disponible, 0)
+accion_sugerida:
+RECLAMAR_ENTREGA si está quebrado y tiene OC pendiente
+EMITIR_OC si está quebrado y no tiene OC pendiente
+MONITOREAR en el resto
+2. Hoja fact_plan_accion
+
+Esta hoja ya viene filtrada solo con SKUs quebrados que requieren acción.
+
+Columnas:
+
+proveedor
+cod_modelo
+descripcion
+categoria
+venta_semanal
+lead_time_dias
+stock_seguridad
+stock_maximo
+cantidad_pendiente_oc
+cantidad_a_pedir
+accion_sugerida
+3. Qué tiene que mostrar el front
+A. Tarjetas superiores
+
+Calcular usando fact_plan_accion y fact_quiebres_base.
+
+Tarjeta 1: Emitir OC
+
+Cantidad de filas en fact_plan_accion donde:
+
+accion_sugerida = 'EMITIR_OC'
+Tarjeta 2: Reclamar entrega
+
+Cantidad de filas en fact_plan_accion donde:
+
+accion_sugerida = 'RECLAMAR_ENTREGA'
+Tarjeta 3: Actualizar lead time
+
+Por ahora mostrar 0 o dejar preparado como placeholder.
+Todavía no hay lógica automática cerrada.
+
+Tarjeta 4: Ajustar stock de seguridad
+
+Por ahora mostrar 0 o dejar preparado como placeholder.
+Todavía no hay lógica automática cerrada.
+
+B. KPIs secundarios
+Artículos
+
+Cantidad de filas de fact_plan_accion
+
+Unidades totales
+
+Suma de cantidad_a_pedir de fact_plan_accion
+
+Proveedores afectados
+
+Cantidad distinta de proveedor en fact_plan_accion
+
+Artículo más urgente
+
+Por ahora usar esta prioridad:
+
+primero RECLAMAR_ENTREGA
+luego mayor cantidad_a_pedir
+
+Mostrar:
+
+cod_modelo
+opcionalmente la descripcion
+4. Filtros
+
+Agregar filtros sobre fact_plan_accion para:
+
+categoria
+proveedor
+
+Opcional después:
+
+accion_sugerida
+marca
+
+Los filtros tienen que afectar:
+
+tarjetas
+KPIs
+bloques por proveedor
+5. Bloques por proveedor
+
+Agrupar fact_plan_accion por proveedor.
+
+Dentro de cada proveedor mostrar tabla con estas columnas:
+
+cod_modelo
+descripcion
+categoria
+venta_semanal
+lead_time_dias
+stock_seguridad
+cantidad_pendiente_oc
+cantidad_a_pedir
+accion_sugerida
+Encabezado del bloque proveedor
+
+Mostrar:
+
+nombre de proveedor
+cantidad de artículos
+total de unidades a pedir
+Total del bloque
+
+Mostrar:
+
+suma de cantidad_a_pedir
+6. Comportamiento visual recomendado
+si accion_sugerida = EMITIR_OC, usar estilo azul o destacado de compra
+si accion_sugerida = RECLAMAR_ENTREGA, usar estilo rojo o alerta
+agrupar por proveedor
+ordenar dentro de cada proveedor por:
+accion_sugerida
+mayor cantidad_a_pedir
+7. Qué no recalcular en frontend
+
+El frontend no tiene que recalcular lógica de negocio compleja.
+Tiene que consumir lo ya procesado desde Sheets.
+
+No recalcular:
+
+quiebre
+cantidad a pedir
+acción sugerida
+pendiente OC
+
+Eso ya viene resuelto en fact_quiebres_base y fact_plan_accion.
+
+8. Preparar para siguientes etapas
+
+Dejar la estructura lista para después sumar:
+
+días de quiebre
+fill rate perdido
+forecast de clientes clave
+faltantes históricos
+reglas de ajuste de stock de seguridad
+reglas de actualización de lead time
+9. Objetivo de esta versión
+
+Esta versión tiene que funcionar como un centro de control operativo:
+
+qué SKU quebrado necesita compra
+qué SKU quebrado ya tiene OC y requiere reclamo
+cuánto pedir
+con qué proveedor actuar
