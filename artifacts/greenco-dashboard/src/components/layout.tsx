@@ -29,6 +29,9 @@ function Sidebar() {
   const gestionOcsItems = [
     { href: "/oc", label: "Seguimiento OCs", icon: ClipboardList },
     { href: "/oc-pendientes", label: "OCs Pendientes", icon: AlertTriangle },
+  ];
+
+  const quiebresItems = [
     { href: "/plan-de-accion", label: "Plan de acción", icon: Zap },
   ];
 
@@ -73,6 +76,11 @@ function Sidebar() {
           Gestión de OCs
         </p>
         {gestionOcsItems.map(renderNavItem)}
+
+        <p className="px-3 pt-4 pb-2 text-[10px] font-semibold tracking-widest uppercase text-muted-foreground">
+          Quiebres
+        </p>
+        {quiebresItems.map(renderNavItem)}
       </nav>
 
     </div>
