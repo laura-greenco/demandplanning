@@ -1,0 +1,82 @@
+Acá está la descripción completa:
+
+---
+
+## Plan de acción — descripción
+
+Es la página prescriptiva del dashboard. Su objetivo es decirle al demand planner exactamente **qué hacer hoy** con números concretos, en lugar de solo mostrar qué está mal.
+
+---
+
+### Navegación por tipo de acción
+
+Hay 4 botones grandes en la parte superior, uno por tipo de acción. Al clickear cualquiera, el contenido de abajo cambia completamente. Arranca siempre en "Emitir OC" porque es la acción más urgente.
+
+Los 4 botones muestran el icono, el nombre y la cantidad de ítems pendientes. El botón activo se ilumina con el color de su categoría.
+
+---
+
+### Filtros secundarios
+
+Dentro de cada tipo hay dos filtros: por categoría de artículo (A/B/C/D) y por proveedor. El selector de proveedor se carga dinámicamente con los proveedores del tipo activo — no muestra proveedores que no tienen ninguna acción en ese tipo.
+
+---
+
+### Los 4 tipos de acción
+
+**1 — Emitir OC** (6 artículos en datos de ejemplo)
+
+Para cada artículo muestra el código, descripción, proveedor, categoría, días en quiebre, y la cantidad calculada a pedir con la fórmula explícita:
+
+```
+qty = (vta_semanal × lead_time_hábiles / 5) + stock_seguridad
+```
+
+Agrupa artículos del mismo proveedor en una sola tarjeta cuando corresponde emitir una sola OC. Ejemplo: LAUR01 + LAUR02 se agrupan porque van en la misma OC a LAUR SRL.
+
+---
+
+**2 — Reclamar entrega** (4 OCs)
+
+Muestra las OCs vencidas con:
+* Número de OC
+* Días hábiles de demora calculados con `diasHabiles()` contando día a día (excluyendo sábados, domingos y feriados argentinos 2026)
+* Estimación de unidades sin vender mientras el stock estuvo en cero
+* Nota explícita: el reclamo es sobre la **OC completa del proveedor**, no por artículo individual
+
+---
+
+**3 — Actualizar lead time** (3 proveedores)
+
+Cada proveedor tiene una evaluación de recurrencia basada en el % de entregas tardías sobre las últimas 8 recepciones:
+
+* **≥60% tardías** → badge rojo "ACTUALIZAR" · LT sugerido = `Math.ceil(promedio_lt_real_hábiles)`
+* **30-60% tardías** → badge ámbar "MONITOREAR" · no cambiar todavía
+* **<30% tardías** → badge verde "PUNTUAL" · fue una excepción, ignorar
+
+La conversión de días corridos a hábiles usa `diasHabiles(FechaOC, FechaRecepcion)` — cuenta día a día, no divide por 7. Tu ejemplo 15/04 → 22/04 = 7 corridos = 5 hábiles queda correcto.
+
+---
+
+**4 — Ajustar stock de seguridad** (4 artículos)
+
+Compara el SS actual vs el que debería tener con la fórmula:
+
+```
+SS_sugerido = max_venta_semanal_últimas_4_semanas × lead_time_real_hábiles / 5
+```
+
+Muestra el cambio necesario con el valor actual y el sugerido. Ejemplo: LAUR01 pasa de 50 u → 2.976 u.
+
+---
+
+### KPIs dinámicos
+
+Debajo de los botones hay 4 cards de KPIs que cambian según el tipo activo:
+* Emitir OC: artículos, unidades totales, proveedores, artículo más urgente
+* Reclamar: OCs a reclamar, demora máxima, unidades sin recibir estimadas, proveedor más urgente
+* Actualizar LT: cantidad a actualizar / monitorear / puntual
+* Ajustar SS: artículos, SS promedio actual, SS promedio sugerido, dónde editar
+
+---
+
