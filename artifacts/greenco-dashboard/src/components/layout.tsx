@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, Users, PackageSearch, Boxes, ClipboardList, AlertTriangle,
@@ -19,15 +19,37 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 function Sidebar() {
   const [location] = useLocation();
 
-  const navItems = [
+  const fillRateItems = [
     { href: "/", label: "Resumen Ejecutivo", icon: LayoutDashboard },
     { href: "/proveedores", label: "Análisis por Proveedor", icon: Users },
     { href: "/marca-conserva", label: "Marca y Conservación", icon: PackageSearch },
     { href: "/sku", label: "Detalle SKU", icon: Boxes },
+  ];
+
+  const gestionOcsItems = [
     { href: "/oc", label: "Seguimiento OCs", icon: ClipboardList },
     { href: "/oc-pendientes", label: "OCs Pendientes", icon: AlertTriangle },
     { href: "/plan-de-accion", label: "Plan de acción", icon: Zap },
   ];
+
+  const renderNavItem = (item: { href: string; label: string; icon: ComponentType<{ className?: string }> }) => {
+    const Icon = item.icon;
+    const isActive = location === item.href;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-all text-sm font-medium ${
+          isActive
+            ? "bg-primary text-primary-foreground shadow-sm"
+            : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        }`}
+      >
+        <Icon className="w-4 h-4 shrink-0" />
+        {item.label}
+      </Link>
+    );
+  };
 
   return (
     <div className="w-64 bg-sidebar border-r border-sidebar-border h-screen flex flex-col fixed left-0 top-0">
@@ -41,25 +63,16 @@ function Sidebar() {
         <p className="text-[10px] text-muted-foreground mt-2 font-semibold tracking-widest uppercase">Fill Rate Dashboard</p>
       </div>
 
-      <nav className="flex-1 px-3 py-5 space-y-0.5">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = location === item.href;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-all text-sm font-medium ${
-                isActive
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              {item.label}
-            </Link>
-          );
-        })}
+      <nav className="flex-1 px-3 py-5 space-y-0.5 overflow-y-auto">
+        <p className="px-3 pt-1 pb-2 text-[10px] font-semibold tracking-widest uppercase text-muted-foreground">
+          Fill Rate
+        </p>
+        {fillRateItems.map(renderNavItem)}
+
+        <p className="px-3 pt-4 pb-2 text-[10px] font-semibold tracking-widest uppercase text-muted-foreground">
+          Gestión de OCs
+        </p>
+        {gestionOcsItems.map(renderNavItem)}
       </nav>
 
     </div>
