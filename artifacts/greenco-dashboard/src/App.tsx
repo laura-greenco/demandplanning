@@ -12,6 +12,7 @@ import BrandConservation from "@/pages/brand-conservation";
 import SkuDetail from "@/pages/sku-detail";
 import OcTracking from "@/pages/oc-tracking";
 import OcPendientes from "@/pages/oc-pendientes";
+import PlanDeAccion from "@/pages/plan-de-accion";
 
 const queryClient = new QueryClient();
 
@@ -25,6 +26,7 @@ function Router() {
         <Route path="/sku" component={SkuDetail} />
         <Route path="/oc" component={OcTracking} />
         <Route path="/oc-pendientes" component={OcPendientes} />
+        <Route path="/plan-de-accion" component={PlanDeAccion} />
         <Route component={NotFound} />
       </Switch>
     </AppLayout>
