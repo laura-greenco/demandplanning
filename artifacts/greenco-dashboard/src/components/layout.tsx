@@ -2,7 +2,7 @@ import { useState, type ComponentType } from "react";
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, Users, PackageSearch, Boxes, ClipboardList, AlertTriangle,
-  Filter, X, RefreshCw, CheckCircle2, ChevronDown, Zap,
+  Filter, X, RefreshCw, CheckCircle2, ChevronDown, Zap, TrendingDown,
 } from "lucide-react";
 import { useGetFilterOptions } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,6 +32,7 @@ function Sidebar() {
   ];
 
   const quiebresItems = [
+    { href: "/quiebres",      label: "Quiebres",       icon: TrendingDown },
     { href: "/plan-de-accion", label: "Plan de acción", icon: Zap },
   ];
 
@@ -63,7 +64,7 @@ function Sidebar() {
           </div>
           <h1 className="text-base font-bold text-sidebar-foreground tracking-tight">Green&amp;Co</h1>
         </div>
-        <p className="text-[10px] text-muted-foreground mt-2 font-semibold tracking-widest uppercase">Fill Rate Dashboard</p>
+        <p className="text-[10px] text-muted-foreground mt-2 font-semibold tracking-widest uppercase">Demand Planning Dashboard</p>
       </div>
 
       <nav className="flex-1 px-3 py-5 space-y-0.5 overflow-y-auto">
@@ -383,7 +384,7 @@ function SyncOnlyBar() {
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
-  const hideGlobalFilters = location === "/oc" || location === "/oc-pendientes" || location === "/plan-de-accion";
+  const hideGlobalFilters = location === "/oc" || location === "/oc-pendientes" || location === "/plan-de-accion" || location === "/quiebres";
 
   return (
     <div className="min-h-screen bg-background flex">

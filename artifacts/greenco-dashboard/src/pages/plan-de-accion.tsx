@@ -9,8 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  ShoppingCart, Bell, Clock, BarChart3,
-  Package, AlertTriangle, TrendingDown, Zap,
+  ShoppingCart, Bell, Package, AlertTriangle, TrendingDown,
 } from "lucide-react";
 import { formatNumber } from "@/lib/formatters";
 
@@ -61,197 +60,7 @@ function catBadge(cat: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Shared: Action Card
-// ---------------------------------------------------------------------------
-
-function ActionCard({
-  icon: Icon,
-  label,
-  count,
-  color,
-  loading,
-}: {
-  icon: React.ElementType;
-  label: string;
-  count: number;
-  color: string;
-  loading: boolean;
-}) {
-  return (
-    <Card className="shadow-sm">
-      <CardContent className="p-5 flex items-center gap-4">
-        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${color}`}>
-          <Icon className="w-5 h-5" />
-        </div>
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-0.5">{label}</p>
-          {loading ? <Skeleton className="h-7 w-12" /> : (
-            <p className="text-2xl font-bold tracking-tight">{count}</p>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Shared: KPI Card
-// ---------------------------------------------------------------------------
-
-function KpiCard({ title, value, sub, accent }: {
-  title: string; value: string | number; sub?: string; accent?: string;
-}) {
-  return (
-    <Card className="shadow-sm">
-      <CardContent className="p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">{title}</p>
-        <p className={`text-2xl font-bold tracking-tight leading-none ${accent ?? ""}`}>{value}</p>
-        {sub && <p className="text-xs text-muted-foreground mt-1.5 leading-snug">{sub}</p>}
-      </CardContent>
-    </Card>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Shared: No data
-// ---------------------------------------------------------------------------
-
-function NoDataState() {
-  return (
-    <div className="rounded-lg border border-border bg-muted/10 py-24 text-center">
-      <TrendingDown className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-      <p className="text-base font-semibold text-foreground mb-2">Sin datos de quiebres</p>
-      <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-        Sincronizá los datos para ver la situación actual y el plan de acción.
-      </p>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Tab: Quiebres (situación actual)
-// ---------------------------------------------------------------------------
-
-function QuiebresTab({
-  rows,
-  summary,
-  isSummaryLoading,
-  isTableLoading,
-  hasData,
-}: {
-  rows: QuiebresTableRow[] | undefined;
-  summary: ReturnType<typeof useGetQuiebresSummary>["data"];
-  isSummaryLoading: boolean;
-  isTableLoading: boolean;
-  hasData: boolean;
-}) {
-  const isLoading = isSummaryLoading || isTableLoading;
-
-  const byProveedor = useMemo(() => {
-    if (!rows) return [];
-    const map = new Map<string, { emitir: number; reclamar: number; unidades: number; articulos: number }>();
-    for (const r of rows) {
-      const key = r.proveedor || "Sin proveedor";
-      const cur = map.get(key) ?? { emitir: 0, reclamar: 0, unidades: 0, articulos: 0 };
-      cur.articulos += 1;
-      cur.unidades  += r.cantidadAPedir;
-      if (r.accionSugerida === "EMITIR_OC")        cur.emitir   += 1;
-      if (r.accionSugerida === "RECLAMAR_ENTREGA") cur.reclamar += 1;
-      map.set(key, cur);
-    }
-    return [...map.entries()]
-      .map(([proveedor, stats]) => ({ proveedor, ...stats }))
-      .sort((a, b) => (b.reclamar - a.reclamar) || (b.unidades - a.unidades));
-  }, [rows]);
-
-  return (
-    <div className="space-y-6">
-      {/* Action cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <ActionCard icon={ShoppingCart} label="Emitir OC" count={summary?.emitirOc ?? 0} color="bg-blue-100 text-blue-700" loading={isSummaryLoading} />
-        <ActionCard icon={Bell} label="Reclamar entrega" count={summary?.reclamarEntrega ?? 0} color="bg-red-100 text-red-700" loading={isSummaryLoading} />
-        <ActionCard icon={Clock} label="Actualizar lead time" count={summary?.actualizarLt ?? 0} color="bg-amber-100 text-amber-700" loading={isSummaryLoading} />
-        <ActionCard icon={BarChart3} label="Ajustar stock de seguridad" count={summary?.ajustarSs ?? 0} color="bg-emerald-100 text-emerald-700" loading={isSummaryLoading} />
-      </div>
-
-      {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {isSummaryLoading ? (
-          Array.from({ length: 4 }).map((_, i) => (
-            <Card key={i} className="shadow-sm"><CardContent className="p-5"><Skeleton className="h-3 w-24 mb-3" /><Skeleton className="h-7 w-16" /></CardContent></Card>
-          ))
-        ) : (
-          <>
-            <KpiCard title="Artículos quebrados" value={formatNumber(summary?.totalArticulos ?? 0)} sub="con acción requerida" />
-            <KpiCard title="Unidades a pedir" value={formatNumber(Math.round(summary?.totalUnidades ?? 0))} sub="suma de cantidad a pedir" />
-            <KpiCard title="Proveedores afectados" value={summary?.proveedoresAfectados ?? 0} sub="con al menos un quiebre" />
-            <KpiCard title="Artículo más urgente" value={summary?.articuloMasUrgenteCod ?? "—"} sub={summary?.articuloMasUrgenteDesc ?? undefined} accent="font-mono text-red-600" />
-          </>
-        )}
-      </div>
-
-      {/* Summary table by proveedor */}
-      {!isLoading && !hasData && <NoDataState />}
-
-      {!isLoading && hasData && byProveedor.length > 0 && (
-        <Card className="shadow-sm overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-border bg-muted/30">
-            <p className="font-semibold text-sm text-foreground">Resumen por proveedor</p>
-            <p className="text-xs text-muted-foreground mt-0.5">Artículos quebrados agrupados por proveedor, ordenados por urgencia</p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[520px]">
-              <thead className="bg-muted/20 border-b border-border">
-                <tr>
-                  <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Proveedor</th>
-                  <th className="text-right px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Artículos</th>
-                  <th className="text-right px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Reclamar</th>
-                  <th className="text-right px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Emitir OC</th>
-                  <th className="text-right px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Unidades a pedir</th>
-                </tr>
-              </thead>
-              <tbody>
-                {byProveedor.map((p, i) => (
-                  <tr key={i} className="border-t border-border hover:bg-muted/10 transition-colors">
-                    <td className="px-5 py-3 font-medium text-foreground">{p.proveedor}</td>
-                    <td className="px-5 py-3 text-right text-muted-foreground">{p.articulos}</td>
-                    <td className="px-5 py-3 text-right">
-                      {p.reclamar > 0 ? (
-                        <span className="font-bold text-red-700">{p.reclamar}</span>
-                      ) : <span className="text-muted-foreground">—</span>}
-                    </td>
-                    <td className="px-5 py-3 text-right">
-                      {p.emitir > 0 ? (
-                        <span className="font-bold text-blue-700">{p.emitir}</span>
-                      ) : <span className="text-muted-foreground">—</span>}
-                    </td>
-                    <td className="px-5 py-3 text-right font-bold text-foreground">
-                      {formatNumber(Math.round(p.unidades))} u
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="border-t-2 border-border bg-muted/20">
-                <tr>
-                  <td className="px-5 py-3 font-semibold text-muted-foreground text-xs uppercase tracking-wide">Total</td>
-                  <td className="px-5 py-3 text-right font-bold">{byProveedor.reduce((s, p) => s + p.articulos, 0)}</td>
-                  <td className="px-5 py-3 text-right font-bold text-red-700">{byProveedor.reduce((s, p) => s + p.reclamar, 0)}</td>
-                  <td className="px-5 py-3 text-right font-bold text-blue-700">{byProveedor.reduce((s, p) => s + p.emitir, 0)}</td>
-                  <td className="px-5 py-3 text-right font-bold text-foreground">
-                    {formatNumber(Math.round(byProveedor.reduce((s, p) => s + p.unidades, 0)))} u
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </Card>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Tab: Plan de acción — Provider block
+// Provider block
 // ---------------------------------------------------------------------------
 
 function ProviderBlock({ proveedor, rows }: { proveedor: string; rows: QuiebresTableRow[] }) {
@@ -303,7 +112,7 @@ function ProviderBlock({ proveedor, rows }: { proveedor: string; rows: QuiebresT
               const accionStyle = ACCION_STYLE[row.accionSugerida];
               const rowBg =
                 row.accionSugerida === "RECLAMAR_ENTREGA" ? "bg-red-50/30" :
-                row.accionSugerida === "EMITIR_OC" ? "bg-blue-50/20" : "";
+                row.accionSugerida === "EMITIR_OC"        ? "bg-blue-50/20" : "";
               return (
                 <tr key={i} className={`border-t border-border hover:bg-muted/10 transition-colors ${rowBg}`}>
                   <td className="px-4 py-2.5 font-mono font-semibold text-foreground">{row.codModelo}</td>
@@ -335,37 +144,28 @@ function ProviderBlock({ proveedor, rows }: { proveedor: string; rows: QuiebresT
 }
 
 // ---------------------------------------------------------------------------
-// Tab: Plan de acción
+// Page
 // ---------------------------------------------------------------------------
 
-function PlanAccionTab({
-  rows,
-  summary,
-  isSummaryLoading,
-  isTableLoading,
-  hasData,
-  filters,
-}: {
-  rows: QuiebresTableRow[] | undefined;
-  summary: ReturnType<typeof useGetQuiebresSummary>["data"];
-  isSummaryLoading: boolean;
-  isTableLoading: boolean;
-  hasData: boolean;
-  filters: ReturnType<typeof useGetQuiebresFilters>["data"];
-}) {
+export default function PlanDeAccion() {
   const [proveedorFilter, setProveedorFilter] = useState("__all__");
   const [categoriaFilter, setCategoriaFilter] = useState("__all__");
 
+  const { data: summary, isLoading: isSummaryLoading } = useGetQuiebresSummary();
+  const { data: tableRows, isLoading: isTableLoading }  = useGetQuiebresTable();
+  const { data: filters }                                = useGetQuiebresFilters();
+
+  const hasData   = summary?.hasData ?? false;
   const isLoading = isSummaryLoading || isTableLoading;
 
   const filteredRows = useMemo(() => {
-    if (!rows) return [];
-    return rows.filter((r) => {
+    if (!tableRows) return [];
+    return tableRows.filter((r) => {
       if (proveedorFilter !== "__all__" && r.proveedor !== proveedorFilter) return false;
       if (categoriaFilter !== "__all__" && r.categoria !== categoriaFilter) return false;
       return true;
     });
-  }, [rows, proveedorFilter, categoriaFilter]);
+  }, [tableRows, proveedorFilter, categoriaFilter]);
 
   const groupedByProveedor = useMemo(() => {
     const map = new Map<string, QuiebresTableRow[]>();
@@ -381,6 +181,14 @@ function PlanAccionTab({
 
   return (
     <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Plan de acción</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Detalle operativo de artículos quebrados con acción requerida por proveedor
+        </p>
+      </div>
+
       {/* Filter bar */}
       <div className="bg-muted/20 border border-border rounded-lg px-4 py-3 flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
@@ -424,7 +232,7 @@ function PlanAccionTab({
         )}
       </div>
 
-      {/* Content */}
+      {/* Loading */}
       {isLoading && (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
@@ -438,8 +246,18 @@ function PlanAccionTab({
         </div>
       )}
 
-      {!isLoading && !hasData && <NoDataState />}
+      {/* No data */}
+      {!isLoading && !hasData && (
+        <div className="rounded-lg border border-border bg-muted/10 py-24 text-center">
+          <TrendingDown className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+          <p className="text-base font-semibold text-foreground mb-2">Sin datos de plan de acción</p>
+          <p className="text-sm text-muted-foreground max-w-sm mx-auto">
+            Sincronizá los datos para ver el plan de acción operativo.
+          </p>
+        </div>
+      )}
 
+      {/* Empty filters */}
       {!isLoading && hasData && groupedByProveedor.length === 0 && (
         <div className="rounded-lg border border-border bg-muted/10 py-16 text-center">
           <AlertTriangle className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
@@ -448,88 +266,13 @@ function PlanAccionTab({
         </div>
       )}
 
+      {/* Provider blocks */}
       {!isLoading && hasData && groupedByProveedor.length > 0 && (
         <div className="space-y-5">
           {groupedByProveedor.map(({ proveedor, rows }) => (
             <ProviderBlock key={proveedor} proveedor={proveedor} rows={rows} />
           ))}
         </div>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Main page
-// ---------------------------------------------------------------------------
-
-type Tab = "quiebres" | "plan";
-
-export default function PlanDeAccion() {
-  const [activeTab, setActiveTab] = useState<Tab>("quiebres");
-
-  const { data: summary, isLoading: isSummaryLoading } = useGetQuiebresSummary();
-  const { data: tableRows, isLoading: isTableLoading }  = useGetQuiebresTable();
-  const { data: filters }                                = useGetQuiebresFilters();
-
-  const hasData = summary?.hasData ?? false;
-
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Quiebres</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Situación actual de artículos quebrados y plan de acción operativo
-        </p>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex gap-1 border-b border-border">
-        <button
-          onClick={() => setActiveTab("quiebres")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all -mb-px ${
-            activeTab === "quiebres"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-          }`}
-        >
-          <TrendingDown className="w-4 h-4" />
-          Quiebres
-        </button>
-        <button
-          onClick={() => setActiveTab("plan")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all -mb-px ${
-            activeTab === "plan"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-          }`}
-        >
-          <Zap className="w-4 h-4" />
-          Plan de acción
-        </button>
-      </div>
-
-      {/* Tab content */}
-      {activeTab === "quiebres" && (
-        <QuiebresTab
-          rows={tableRows}
-          summary={summary}
-          isSummaryLoading={isSummaryLoading}
-          isTableLoading={isTableLoading}
-          hasData={hasData}
-        />
-      )}
-
-      {activeTab === "plan" && (
-        <PlanAccionTab
-          rows={tableRows}
-          summary={summary}
-          isSummaryLoading={isSummaryLoading}
-          isTableLoading={isTableLoading}
-          hasData={hasData}
-          filters={filters}
-        />
       )}
     </div>
   );
