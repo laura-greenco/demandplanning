@@ -4,6 +4,7 @@ import {
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -376,21 +377,25 @@ export default function OcTracking() {
         <div className="flex flex-wrap items-center gap-2.5 border-t border-border/40 pt-2.5">
           <span className="text-xs font-semibold text-muted-foreground shrink-0 w-12">Filtros</span>
 
-          <Select value={proveedor || "__all__"} onValueChange={(v) => setProveedor(v === "__all__" ? "" : v)}>
-            <SelectTrigger className="h-7 text-xs bg-background w-44"><SelectValue placeholder="Todos los proveedores" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">Todos los proveedores</SelectItem>
-              {(filterOptions?.proveedores ?? []).map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            value={proveedor || "__all__"}
+            onValueChange={(v) => setProveedor(v === "__all__" ? "" : v)}
+            options={filterOptions?.proveedores ?? []}
+            placeholder="Todos los proveedores"
+            allLabel="Todos los proveedores"
+            searchPlaceholder="Buscar proveedor..."
+            triggerClassName="h-7 text-xs bg-background w-44"
+          />
 
-          <Select value={marca || "__all__"} onValueChange={(v) => setMarca(v === "__all__" ? "" : v)}>
-            <SelectTrigger className="h-7 text-xs bg-background w-36"><SelectValue placeholder="Todas las marcas" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">Todas las marcas</SelectItem>
-              {(filterOptions?.marcas ?? []).map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            value={marca || "__all__"}
+            onValueChange={(v) => setMarca(v === "__all__" ? "" : v)}
+            options={filterOptions?.marcas ?? []}
+            placeholder="Todas las marcas"
+            allLabel="Todas las marcas"
+            searchPlaceholder="Buscar marca..."
+            triggerClassName="h-7 text-xs bg-background w-36"
+          />
 
           {hasFilters && (
             <Button

@@ -8,6 +8,7 @@ import { useGetFilterOptions } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFilters, type Granularity, type ComparisonMode } from "@/hooks/use-filters";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -281,35 +282,25 @@ function GlobalFilters() {
           Filtros
         </div>
 
-        <Select
+        <SearchableSelect
           value={filters.proveedor || "__all__"}
           onValueChange={(v) => setFilter("proveedor", v === "__all__" ? "" : v)}
-        >
-          <SelectTrigger className="h-7 text-xs bg-background w-52">
-            <SelectValue placeholder="Todos los proveedores" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">Todos los proveedores</SelectItem>
-            {(options?.proveedores ?? []).filter(Boolean).map((opt) => (
-              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          options={options?.proveedores ?? []}
+          placeholder="Todos los proveedores"
+          allLabel="Todos los proveedores"
+          searchPlaceholder="Buscar proveedor..."
+          triggerClassName="h-7 text-xs bg-background w-52"
+        />
 
-        <Select
+        <SearchableSelect
           value={filters.marca || "__all__"}
           onValueChange={(v) => setFilter("marca", v === "__all__" ? "" : v)}
-        >
-          <SelectTrigger className="h-7 text-xs bg-background w-44">
-            <SelectValue placeholder="Todas las marcas" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">Todas las marcas</SelectItem>
-            {(options?.marcas ?? []).filter(Boolean).map((opt) => (
-              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          options={options?.marcas ?? []}
+          placeholder="Todas las marcas"
+          allLabel="Todas las marcas"
+          searchPlaceholder="Buscar marca..."
+          triggerClassName="h-7 text-xs bg-background w-44"
+        />
 
         <Select
           value={filters.conservacion || "__all__"}
