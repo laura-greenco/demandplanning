@@ -9,7 +9,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  ShoppingCart, Bell, Package, AlertTriangle, TrendingDown,
+  ShoppingCart, Bell, Clock, BarChart3,
+  Package, AlertTriangle, TrendingDown,
 } from "lucide-react";
 import { formatNumber } from "@/lib/formatters";
 
@@ -64,6 +65,43 @@ function catBadge(cat: string) {
     <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold border ${CATEGORY_COLORS[cat] ?? "bg-muted text-muted-foreground border-border"}`}>
       {catLabel(cat)}
     </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Action stat card
+// ---------------------------------------------------------------------------
+
+function ActionCard({
+  icon: Icon,
+  label,
+  count,
+  colorIcon,
+  colorCount,
+  loading,
+}: {
+  icon: React.ElementType;
+  label: string;
+  count: number;
+  colorIcon: string;
+  colorCount: string;
+  loading: boolean;
+}) {
+  return (
+    <Card className="shadow-sm">
+      <CardContent className="p-5 flex items-center gap-4">
+        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${colorIcon}`}>
+          <Icon className="w-5 h-5" />
+        </div>
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-0.5">{label}</p>
+          {loading
+            ? <Skeleton className="h-7 w-12" />
+            : <p className={`text-2xl font-bold tracking-tight ${colorCount}`}>{formatNumber(count)}</p>
+          }
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -193,9 +231,41 @@ export default function PlanDeAccion() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Plan de acción</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Detalle operativo de artículos quebrados con acción requerida por proveedor
+          Acciones operativas pendientes sobre artículos quebrados
         </p>
       </div>
+
+      {/* Action cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <ActionCard icon={ShoppingCart} label="Emitir OC"             count={summary?.emitirOc ?? 0}        colorIcon="bg-blue-100 text-blue-700"    colorCount="text-blue-700"    loading={isSummaryLoading} />
+        <ActionCard icon={Bell}         label="Reclamar entrega"       count={summary?.reclamarEntrega ?? 0}  colorIcon="bg-red-100 text-red-700"      colorCount="text-red-700"     loading={isSummaryLoading} />
+        <ActionCard icon={Clock}        label="Actualizar lead time"   count={summary?.actualizarLt ?? 0}    colorIcon="bg-amber-100 text-amber-700"  colorCount="text-amber-700"   loading={isSummaryLoading} />
+        <ActionCard icon={BarChart3}    label="Ajustar stock de seg."  count={summary?.ajustarSs ?? 0}       colorIcon="bg-emerald-100 text-emerald-700" colorCount="text-emerald-700" loading={isSummaryLoading} />
+      </div>
+
+      {/* Unidades a pedir highlight */}
+      {!isSummaryLoading && hasData && (
+        <Card className="shadow-sm border-border bg-muted/10">
+          <CardContent className="px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">Total unidades a pedir</p>
+              <p className="text-3xl font-black tracking-tight text-foreground">
+                {formatNumber(Math.round(summary?.totalUnidades ?? 0))} <span className="text-lg font-semibold text-muted-foreground">unidades</span>
+              </p>
+            </div>
+            <div className="flex gap-6">
+              <div className="text-right">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Artículos</p>
+                <p className="text-xl font-bold text-foreground">{formatNumber(summary?.totalArticulos ?? 0)}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Proveedores</p>
+                <p className="text-xl font-bold text-foreground">{summary?.proveedoresAfectados ?? 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Filter bar */}
       <div className="bg-muted/20 border border-border rounded-lg px-4 py-3 flex flex-wrap items-center gap-3">
@@ -210,7 +280,7 @@ export default function PlanDeAccion() {
           <SelectContent>
             <SelectItem value="__all__">Todas las categorías</SelectItem>
             {(filters?.categorias ?? []).map((c) => (
-              <SelectItem key={c} value={c}>Categoría {c}</SelectItem>
+              <SelectItem key={c} value={c}>Categoría {catLabel(c)}</SelectItem>
             ))}
           </SelectContent>
         </Select>
