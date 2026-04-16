@@ -188,6 +188,8 @@ function ResumenTab({
   onProveedorClick: (p: string) => void;
   isLoading: boolean;
 }) {
+  const [proveedorSearch, setProveedorSearch] = useState("");
+
   const filtered = useMemo(
     () => selectedCats.length === 0
       ? allRows
@@ -214,14 +216,12 @@ function ResumenTab({
   }, [allRows, selectedCats, totalBroken]);
 
   // Provider stats
-  const byProveedor = useMemo(() => {
-    const map = new Map<string, { emitir: number; reclamar: number; articulos: number; cats: Set<CatKey> }>();
+  const byProveedorAll = useMemo(() => {
+    const map = new Map<string, { articulos: number; cats: Set<CatKey> }>();
     for (const r of filtered) {
       const key = r.proveedor || "Sin proveedor";
-      const cur = map.get(key) ?? { emitir: 0, reclamar: 0, articulos: 0, cats: new Set<CatKey>() };
+      const cur = map.get(key) ?? { articulos: 0, cats: new Set<CatKey>() };
       cur.articulos += 1;
-      if (r.accionSugerida === "EMITIR_OC")        cur.emitir   += 1;
-      if (r.accionSugerida === "RECLAMAR_ENTREGA") cur.reclamar += 1;
       cur.cats.add(normalizeCat(r.categoria || ""));
       map.set(key, cur);
     }
@@ -232,8 +232,14 @@ function ResumenTab({
         cats: [...s.cats],
         pct: filteredTotal > 0 ? (s.articulos / filteredTotal) * 100 : 0,
       }))
-      .sort((a, b) => (b.reclamar - a.reclamar) || (b.articulos - a.articulos));
+      .sort((a, b) => b.articulos - a.articulos);
   }, [filtered, filteredTotal]);
+
+  const byProveedor = useMemo(() => {
+    if (!proveedorSearch.trim()) return byProveedorAll;
+    const q = proveedorSearch.toLowerCase();
+    return byProveedorAll.filter((p) => p.proveedor.toLowerCase().includes(q));
+  }, [byProveedorAll, proveedorSearch]);
 
   if (isLoading) {
     return (
@@ -271,25 +277,35 @@ function ResumenTab({
       </div>
 
       {/* Provider table */}
-      {byProveedor.length > 0 && (
+      {byProveedorAll.length > 0 && (
         <Card className="shadow-sm overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-border bg-muted/30 flex items-baseline justify-between">
+          <div className="px-5 py-3.5 border-b border-border bg-muted/30 flex flex-wrap items-center gap-3 justify-between">
             <div>
               <p className="font-semibold text-sm text-foreground">Detalle por proveedor</p>
               <p className="text-xs text-muted-foreground mt-0.5">Hacé click en un proveedor para ver el detalle por SKU</p>
             </div>
-            <span className="text-xs text-muted-foreground shrink-0">{byProveedor.length} proveedores</span>
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                <input
+                  type="text"
+                  placeholder="Buscar proveedor..."
+                  value={proveedorSearch}
+                  onChange={(e) => setProveedorSearch(e.target.value)}
+                  className="h-8 pl-8 pr-3 text-xs rounded-md border border-input bg-background focus:outline-none focus:ring-1 focus:ring-ring text-foreground placeholder:text-muted-foreground w-48"
+                />
+              </div>
+              <span className="text-xs text-muted-foreground shrink-0">{byProveedor.length} de {byProveedorAll.length}</span>
+            </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[560px]">
+            <table className="w-full text-sm min-w-[440px]">
               <thead className="bg-muted/20 border-b border-border">
                 <tr>
                   <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Proveedor</th>
                   <th className="text-center px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Cat.</th>
-                  <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Artículos</th>
-                  <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">% Quiebres</th>
-                  <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Reclamar</th>
-                  <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Emitir OC</th>
+                  <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Artículos quebrados</th>
+                  <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">% del total</th>
                   <th className="w-8" />
                 </tr>
               </thead>
@@ -315,7 +331,7 @@ function ResumenTab({
                         })}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right text-muted-foreground">{p.articulos}</td>
+                    <td className="px-4 py-3 text-right font-medium text-foreground">{p.articulos}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <div className="w-16 h-1.5 bg-muted/40 rounded-full overflow-hidden">
@@ -323,12 +339,6 @@ function ResumenTab({
                         </div>
                         <span className="font-semibold text-foreground tabular-nums w-10 text-right text-xs">{p.pct.toFixed(1)}%</span>
                       </div>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {p.reclamar > 0 ? <span className="font-bold text-red-700">{p.reclamar}</span> : <span className="text-muted-foreground">—</span>}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {p.emitir > 0 ? <span className="font-bold text-blue-700">{p.emitir}</span> : <span className="text-muted-foreground">—</span>}
                     </td>
                     <td className="px-3 py-3 text-muted-foreground group-hover:text-primary transition-colors">
                       <ChevronRight className="w-4 h-4" />
@@ -341,8 +351,6 @@ function ResumenTab({
                   <td colSpan={2} className="px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Total</td>
                   <td className="px-4 py-3 text-right font-bold">{byProveedor.reduce((s, p) => s + p.articulos, 0)}</td>
                   <td className="px-4 py-3 text-right font-bold">100%</td>
-                  <td className="px-4 py-3 text-right font-bold text-red-700">{byProveedor.reduce((s, p) => s + p.reclamar, 0)}</td>
-                  <td className="px-4 py-3 text-right font-bold text-blue-700">{byProveedor.reduce((s, p) => s + p.emitir, 0)}</td>
                   <td />
                 </tr>
               </tfoot>
@@ -662,24 +670,67 @@ export default function Quiebres() {
         <p className="text-sm text-muted-foreground mt-1">Artículos con stock en cero o negativo — situación del día</p>
       </div>
 
-      {/* Top summary row */}
-      <div className="flex flex-wrap items-center gap-4 bg-muted/10 border border-border rounded-xl px-5 py-4">
+      {/* Top KPI cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Artículos quebrados */}
+        <Card className="shadow-sm border-red-100 overflow-hidden">
+          <CardContent className="p-0">
+            <div className="bg-red-50 px-5 py-4">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-red-600 mb-1">Artículos quebrados</p>
+              {isSummaryLoading
+                ? <Skeleton className="h-9 w-24 mt-1" />
+                : <p className="text-3xl font-black tracking-tight text-foreground">{formatNumber(total)}</p>
+              }
+              <p className="text-xs text-muted-foreground mt-1">Con stock ≤ 0 hoy</p>
+            </div>
+            <div className="h-1 bg-red-400" />
+          </CardContent>
+        </Card>
+
+        {/* Artículos activos */}
+        <Card className="shadow-sm border-slate-100 overflow-hidden">
+          <CardContent className="p-0">
+            <div className="bg-slate-50 px-5 py-4">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">Artículos activos</p>
+              {isSummaryLoading
+                ? <Skeleton className="h-9 w-24 mt-1" />
+                : <p className="text-3xl font-black tracking-tight text-muted-foreground">—</p>
+              }
+              <p className="text-xs text-muted-foreground mt-1">Universo total del catálogo</p>
+            </div>
+            <div className="h-1 bg-slate-200" />
+          </CardContent>
+        </Card>
+
+        {/* % de quiebres */}
+        <Card className="shadow-sm border-slate-100 overflow-hidden">
+          <CardContent className="p-0">
+            <div className="bg-slate-50 px-5 py-4">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">% de quiebres</p>
+              {isSummaryLoading
+                ? <Skeleton className="h-9 w-24 mt-1" />
+                : <p className="text-3xl font-black tracking-tight text-muted-foreground">—</p>
+              }
+              <p className="text-xs text-muted-foreground mt-1">Quebrados / artículos activos</p>
+            </div>
+            <div className="h-1 bg-slate-200" />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Secondary strip: proveedores + filtro */}
+      <div className="flex flex-wrap items-center gap-4 bg-muted/10 border border-border rounded-xl px-5 py-3.5">
         {isSummaryLoading ? (
-          <><Skeleton className="h-9 w-32" /><Skeleton className="h-9 w-24" /></>
+          <Skeleton className="h-7 w-40" />
         ) : (
           <>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Artículos quebrados hoy</p>
-              <p className="text-3xl font-black tracking-tight text-red-700">{formatNumber(total)}</p>
-            </div>
-            <div className="w-px h-10 bg-border" />
-            <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Proveedores afectados</p>
-              <p className="text-3xl font-bold tracking-tight text-foreground">{summary?.proveedoresAfectados ?? 0}</p>
+              <p className="text-xl font-bold tracking-tight text-foreground">{summary?.proveedoresAfectados ?? 0}</p>
             </div>
-            <div className="w-px h-10 bg-border" />
-            <div className="ml-auto">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">Filtrar categoría</p>
+            <div className="w-px h-8 bg-border" />
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">Filtrar categoría</p>
               <CategoryFilter selected={selectedCats} onChange={setSelectedCats} />
             </div>
           </>
