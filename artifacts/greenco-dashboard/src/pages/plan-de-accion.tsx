@@ -96,6 +96,7 @@ function ActionCard({
   colorBorder,
   loading,
   isSelected,
+  filteredCount,
   onClick,
 }: {
   icon: React.ElementType;
@@ -106,6 +107,7 @@ function ActionCard({
   colorBorder: string;
   loading: boolean;
   isSelected: boolean;
+  filteredCount?: number;
   onClick: () => void;
 }) {
   return (
@@ -130,6 +132,11 @@ function ActionCard({
             ? <Skeleton className="h-7 w-12" />
             : <p className={`text-2xl font-bold tracking-tight ${colorCount}`}>{formatNumber(count)}</p>
           }
+          {isSelected && filteredCount !== undefined && (
+            <p className={`text-[11px] font-semibold mt-0.5 ${colorCount} opacity-75`}>
+              {formatNumber(filteredCount)} artículos
+            </p>
+          )}
         </div>
       </div>
     </button>
@@ -266,17 +273,20 @@ function AbastecimientoTab() {
     return [...map.entries()].map(([proveedor, rows]) => ({ proveedor, rows }));
   }, [filteredRows]);
 
-  const filteredUnidades = filteredRows.reduce((s, r) => s + r.cantidadAPedir, 0);
+  const filteredUnidades    = filteredRows.reduce((s, r) => s + r.cantidadAPedir, 0);
+  const filteredArticulos   = filteredRows.length;
+  const filteredProveedores = new Set(filteredRows.map((r) => r.proveedor).filter(Boolean)).size;
+  const isFiltered          = proveedorFilter !== "__all__" || categoriaFilter !== "__all__" || accionFilter !== null;
 
   return (
     <div className="space-y-6">
       {/* Action cards — clickable to filter */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        <ActionCard icon={ShoppingCart} label="Emitir OC"             count={summary?.emitirOc ?? 0}           colorIcon="bg-blue-100 text-blue-700"       colorCount="text-blue-700"    colorBorder="border-blue-400"    loading={isSummaryLoading} isSelected={accionFilter === "EMITIR_OC"}          onClick={() => toggleAccion("EMITIR_OC")} />
-        <ActionCard icon={Bell}         label="Reclamar entrega"       count={summary?.reclamarEntrega ?? 0}     colorIcon="bg-red-100 text-red-700"         colorCount="text-red-700"     colorBorder="border-red-400"     loading={isSummaryLoading} isSelected={accionFilter === "RECLAMAR_ENTREGA"}    onClick={() => toggleAccion("RECLAMAR_ENTREGA")} />
-        <ActionCard icon={Clock}        label="Actualizar lead time"   count={summary?.actualizarLt ?? 0}       colorIcon="bg-amber-100 text-amber-700"     colorCount="text-amber-700"   colorBorder="border-amber-400"   loading={isSummaryLoading} isSelected={accionFilter === "ACTUALIZAR_LT"}       onClick={() => toggleAccion("ACTUALIZAR_LT")} />
-        <ActionCard icon={BarChart3}    label="Ajustar stock de seg."  count={summary?.ajustarSs ?? 0}          colorIcon="bg-emerald-100 text-emerald-700" colorCount="text-emerald-700" colorBorder="border-emerald-400" loading={isSummaryLoading} isSelected={accionFilter === "AJUSTAR_SS"}          onClick={() => toggleAccion("AJUSTAR_SS")} />
-        <ActionCard icon={Ban}          label="Bloquear catálogo"      count={summary?.bloquearCatalogo ?? 0}   colorIcon="bg-violet-100 text-violet-700"   colorCount="text-violet-700"  colorBorder="border-violet-400"  loading={isSummaryLoading} isSelected={accionFilter === "BLOQUEAR_CATALOGO"}   onClick={() => toggleAccion("BLOQUEAR_CATALOGO")} />
+        <ActionCard icon={ShoppingCart} label="Emitir OC"             count={summary?.emitirOc ?? 0}           colorIcon="bg-blue-100 text-blue-700"       colorCount="text-blue-700"    colorBorder="border-blue-400"    loading={isSummaryLoading} isSelected={accionFilter === "EMITIR_OC"}          filteredCount={accionFilter === "EMITIR_OC"          ? filteredArticulos : undefined} onClick={() => toggleAccion("EMITIR_OC")} />
+        <ActionCard icon={Bell}         label="Reclamar entrega"       count={summary?.reclamarEntrega ?? 0}     colorIcon="bg-red-100 text-red-700"         colorCount="text-red-700"     colorBorder="border-red-400"     loading={isSummaryLoading} isSelected={accionFilter === "RECLAMAR_ENTREGA"}    filteredCount={accionFilter === "RECLAMAR_ENTREGA"    ? filteredArticulos : undefined} onClick={() => toggleAccion("RECLAMAR_ENTREGA")} />
+        <ActionCard icon={Clock}        label="Actualizar lead time"   count={summary?.actualizarLt ?? 0}       colorIcon="bg-amber-100 text-amber-700"     colorCount="text-amber-700"   colorBorder="border-amber-400"   loading={isSummaryLoading} isSelected={accionFilter === "ACTUALIZAR_LT"}       filteredCount={accionFilter === "ACTUALIZAR_LT"       ? filteredArticulos : undefined} onClick={() => toggleAccion("ACTUALIZAR_LT")} />
+        <ActionCard icon={BarChart3}    label="Ajustar stock de seg."  count={summary?.ajustarSs ?? 0}          colorIcon="bg-emerald-100 text-emerald-700" colorCount="text-emerald-700" colorBorder="border-emerald-400" loading={isSummaryLoading} isSelected={accionFilter === "AJUSTAR_SS"}          filteredCount={accionFilter === "AJUSTAR_SS"          ? filteredArticulos : undefined} onClick={() => toggleAccion("AJUSTAR_SS")} />
+        <ActionCard icon={Ban}          label="Bloquear catálogo"      count={summary?.bloquearCatalogo ?? 0}   colorIcon="bg-violet-100 text-violet-700"   colorCount="text-violet-700"  colorBorder="border-violet-400"  loading={isSummaryLoading} isSelected={accionFilter === "BLOQUEAR_CATALOGO"}   filteredCount={accionFilter === "BLOQUEAR_CATALOGO"   ? filteredArticulos : undefined} onClick={() => toggleAccion("BLOQUEAR_CATALOGO")} />
       </div>
 
       {/* Unidades a pedir highlight */}
@@ -284,19 +294,26 @@ function AbastecimientoTab() {
         <Card className="shadow-sm border-border bg-muted/10">
           <CardContent className="px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">Total unidades a pedir</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
+                {isFiltered ? "Unidades a pedir (filtrado)" : "Total unidades a pedir"}
+              </p>
               <p className="text-3xl font-black tracking-tight text-foreground">
-                {formatNumber(Math.round(summary?.totalUnidades ?? 0))} <span className="text-lg font-semibold text-muted-foreground">unidades</span>
+                {formatNumber(Math.round(isFiltered ? filteredUnidades : (summary?.totalUnidades ?? 0)))}
+                {" "}<span className="text-lg font-semibold text-muted-foreground">unidades</span>
               </p>
             </div>
             <div className="flex gap-6">
               <div className="text-right">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Artículos</p>
-                <p className="text-xl font-bold text-foreground">{formatNumber(summary?.totalArticulos ?? 0)}</p>
+                <p className="text-xl font-bold text-foreground">
+                  {formatNumber(isFiltered ? filteredArticulos : (summary?.totalArticulos ?? 0))}
+                </p>
               </div>
               <div className="text-right">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Proveedores</p>
-                <p className="text-xl font-bold text-foreground">{summary?.proveedoresAfectados ?? 0}</p>
+                <p className="text-xl font-bold text-foreground">
+                  {isFiltered ? filteredProveedores : (summary?.proveedoresAfectados ?? 0)}
+                </p>
               </div>
             </div>
           </CardContent>
