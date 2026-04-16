@@ -1,4 +1,4 @@
-import { db, dashSemanalProveedorTable, dashMarcaConservaTable, dashSkuTable, dashOcDetalleTable, dashOcCabeceraTable, dashOcPendientesVencidasTable, factPlanAccionTable } from "@workspace/db";
+import { db, dashSemanalProveedorTable, dashMarcaConservaTable, dashSkuTable, dashOcDetalleTable, dashOcCabeceraTable, dashOcPendientesVencidasTable, factPlanAccionTable, factCatalogoTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { DATA_SOURCES } from "../config/dataSources";
 
@@ -665,6 +665,42 @@ export async function syncFactPlanAccion(): Promise<{ inserted: number; skipped:
   return { inserted: records.length, skipped: false };
 }
 
+// ---------------------------------------------------------------------------
+// Sync: Catálogo activo (optional) — proveedor, articulos_activos
+// CSV columns: proveedor (optional), articulos_activos
+// ---------------------------------------------------------------------------
+
+export async function syncFactCatalogo(): Promise<{ inserted: number; skipped: boolean }> {
+  const url = DATA_SOURCES.factCatalogo;
+  if (!url) return { inserted: 0, skipped: true };
+
+  const text = await fetchCsv(url);
+  const rows = parseCsv(text);
+  if (rows.length === 0) return { inserted: 0, skipped: false };
+
+  const toIntVal = (val: string | undefined): number => {
+    if (!val || val.trim() === "") return 0;
+    const n = parseInt(val.replace(/[^\d.-]/g, ""), 10);
+    return isNaN(n) ? 0 : n;
+  };
+
+  const records = rows
+    .filter((r) => r["articulos_activos"] !== undefined)
+    .map((r) => ({
+      proveedor: clean(r["proveedor"] ?? ""),
+      articulosActivos: toIntVal(r["articulos_activos"]),
+    }));
+
+  if (records.length === 0) return { inserted: 0, skipped: false };
+
+  await db.delete(factCatalogoTable);
+  const BATCH = 200;
+  for (let i = 0; i < records.length; i += BATCH) {
+    await db.insert(factCatalogoTable).values(records.slice(i, i + BATCH));
+  }
+  return { inserted: records.length, skipped: false };
+}
+
 export let lastSyncAt: string | null = null;
 
 export async function syncAll(): Promise<{
@@ -674,9 +710,10 @@ export async function syncAll(): Promise<{
   ocSeguimiento: { inserted: number; skipped: boolean };
   ocPendientesVencidas: { inserted: number; skipped: boolean };
   factPlanAccion: { inserted: number; skipped: boolean };
+  factCatalogo: { inserted: number; skipped: boolean };
   syncedAt: string;
 }> {
-  const [semanalProveedor, marcaConserva, sku, ocSeguimiento, ocPendientesVencidas, factPlanAccion] = await Promise.all([
+  const [semanalProveedor, marcaConserva, sku, ocSeguimiento, ocPendientesVencidas, factPlanAccion, factCatalogo] = await Promise.all([
     syncSemanalProveedor(),
     syncMarcaConserva(),
     syncSku(),
@@ -687,6 +724,7 @@ export async function syncAll(): Promise<{
     }),
     syncOcPendientesVencidas(),
     syncFactPlanAccion(),
+    syncFactCatalogo(),
   ]);
 
   const syncedAt = new Date().toISOString();
@@ -699,6 +737,7 @@ export async function syncAll(): Promise<{
     ocSeguimiento,
     ocPendientesVencidas,
     factPlanAccion,
+    factCatalogo,
     syncedAt,
   };
 }

@@ -352,6 +352,8 @@ export const GetQuiebresSummaryResponse = zod.object({
   articuloMasUrgenteCod: zod.string().nullable(),
   articuloMasUrgenteDesc: zod.string().nullable(),
   hasData: zod.boolean(),
+  articulosActivos: zod.number().nullable(),
+  pctQuiebres: zod.number().nullable(),
 });
 
 export const GetQuiebresTableQueryParams = zod.object({
@@ -372,6 +374,7 @@ export const GetQuiebresTableRowSchema = zod.object({
   cantidadAPedir: zod.number(),
   accionSugerida: zod.string(),
   diasDemora: zod.number().nullable(),
+  articulosActivosProveedor: zod.number().nullable(),
 });
 
 export const GetQuiebresTableResponse = zod.array(GetQuiebresTableRowSchema);

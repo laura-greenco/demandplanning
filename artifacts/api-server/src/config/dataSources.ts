@@ -14,4 +14,6 @@ export const DATA_SOURCES = {
   ocPendientesVencidas: process.env.OC_PENDIENTES_VENCIDAS_CSV_URL ?? "",
   // Quiebres / Plan de acción — pre-modeled by Apps Script
   factPlanAccion: process.env.FACT_PLAN_ACCION_CSV_URL ?? "",
+  // Catálogo activo — proveedor + total artículos activos
+  factCatalogo: process.env.FACT_CATALOGO_CSV_URL ?? "",
 } as const;

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, factPlanAccionTable } from "@workspace/db";
+import { db, factPlanAccionTable, factCatalogoTable } from "@workspace/db";
 import {
   GetQuiebresSummaryQueryParams,
   GetQuiebresSummaryResponse,
@@ -33,7 +33,21 @@ router.get("/quiebres/summary", async (req, res): Promise<void> => {
 
   const { proveedor, categoria } = parsed.data;
 
-  const all = await db.select().from(factPlanAccionTable);
+  const [all, catalogoRows] = await Promise.all([
+    db.select().from(factPlanAccionTable),
+    db.select().from(factCatalogoTable),
+  ]);
+
+  // Build catalogo map: proveedor → articulosActivos (empty key = global total)
+  const catalogoMap = new Map<string, number>();
+  let globalActivosFromRows = 0;
+  for (const c of catalogoRows) {
+    const key = (c.proveedor ?? "").trim();
+    catalogoMap.set(key, c.articulosActivos ?? 0);
+    globalActivosFromRows += c.articulosActivos ?? 0;
+  }
+  // If there's an explicit global row (proveedor = "" or "todos"), use that; else sum providers
+  const articulosActivos = catalogoRows.length > 0 ? globalActivosFromRows : null;
 
   if (all.length === 0) {
     res.json(GetQuiebresSummaryResponse.parse({
@@ -47,16 +61,18 @@ router.get("/quiebres/summary", async (req, res): Promise<void> => {
       articuloMasUrgenteCod: null,
       articuloMasUrgenteDesc: null,
       hasData: false,
+      articulosActivos,
+      pctQuiebres: articulosActivos && articulosActivos > 0 ? 0 : null,
     }));
     return;
   }
 
   const rows = filterRows(all, { proveedor, categoria });
 
-  const emitirOc       = rows.filter((r) => r.accionSugerida === "EMITIR_OC").length;
-  const reclamarEntrega= rows.filter((r) => r.accionSugerida === "RECLAMAR_ENTREGA").length;
-  const totalUnidades  = rows.reduce((s, r) => s + (r.cantidadAPedir ?? 0), 0);
-  const proveedores    = new Set(rows.map((r) => r.proveedor).filter(Boolean));
+  const emitirOc        = rows.filter((r) => r.accionSugerida === "EMITIR_OC").length;
+  const reclamarEntrega = rows.filter((r) => r.accionSugerida === "RECLAMAR_ENTREGA").length;
+  const totalUnidades   = rows.reduce((s, r) => s + (r.cantidadAPedir ?? 0), 0);
+  const proveedores     = new Set(rows.map((r) => r.proveedor).filter(Boolean));
 
   const urgente = rows
     .slice()
@@ -67,17 +83,24 @@ router.get("/quiebres/summary", async (req, res): Promise<void> => {
       return (b.cantidadAPedir ?? 0) - (a.cantidadAPedir ?? 0);
     })[0] ?? null;
 
+  const broken = rows.length;
+  const pctQuiebres = articulosActivos && articulosActivos > 0
+    ? (broken / articulosActivos) * 100
+    : null;
+
   res.json(GetQuiebresSummaryResponse.parse({
     emitirOc,
     reclamarEntrega,
     actualizarLt:           0,
     ajustarSs:              0,
-    totalArticulos:         rows.length,
+    totalArticulos:         broken,
     totalUnidades,
     proveedoresAfectados:   proveedores.size,
     articuloMasUrgenteCod:  urgente?.codModelo ?? null,
     articuloMasUrgenteDesc: urgente?.descripcion ?? null,
     hasData:                all.length > 0,
+    articulosActivos,
+    pctQuiebres,
   }));
 });
 
@@ -91,7 +114,18 @@ router.get("/quiebres/table", async (req, res): Promise<void> => {
 
   const { proveedor, categoria } = parsed.data;
 
-  const all  = await db.select().from(factPlanAccionTable);
+  const [all, catalogoRows] = await Promise.all([
+    db.select().from(factPlanAccionTable),
+    db.select().from(factCatalogoTable),
+  ]);
+
+  // Build catalogo map: proveedor → articulosActivos
+  const catalogoMap = new Map<string, number>();
+  for (const c of catalogoRows) {
+    const key = (c.proveedor ?? "").trim();
+    if (key) catalogoMap.set(key, c.articulosActivos ?? 0);
+  }
+
   const rows = filterRows(all, { proveedor, categoria });
 
   const sorted = rows.slice().sort((a, b) => {
@@ -104,18 +138,19 @@ router.get("/quiebres/table", async (req, res): Promise<void> => {
 
   res.json(GetQuiebresTableResponse.parse(
     sorted.map((r) => ({
-      proveedor:           r.proveedor ?? "",
-      codModelo:           r.codModelo ?? "",
-      descripcion:         r.descripcion ?? "",
-      categoria:           r.categoria ?? "",
-      ventaSemanal:        r.ventaSemanal ?? 0,
-      leadTimeDias:        r.leadTimeDias ?? 0,
-      stockSeguridad:      r.stockSeguridad ?? 0,
-      stockMaximo:         r.stockMaximo ?? 0,
-      cantidadPendienteOc: r.cantidadPendienteOc ?? 0,
-      cantidadAPedir:      r.cantidadAPedir ?? 0,
-      accionSugerida:      r.accionSugerida ?? "",
-      diasDemora:          r.diasDemora ?? null,
+      proveedor:                 r.proveedor ?? "",
+      codModelo:                 r.codModelo ?? "",
+      descripcion:               r.descripcion ?? "",
+      categoria:                 r.categoria ?? "",
+      ventaSemanal:              r.ventaSemanal ?? 0,
+      leadTimeDias:              r.leadTimeDias ?? 0,
+      stockSeguridad:            r.stockSeguridad ?? 0,
+      stockMaximo:               r.stockMaximo ?? 0,
+      cantidadPendienteOc:       r.cantidadPendienteOc ?? 0,
+      cantidadAPedir:            r.cantidadAPedir ?? 0,
+      accionSugerida:            r.accionSugerida ?? "",
+      diasDemora:                r.diasDemora ?? null,
+      articulosActivosProveedor: catalogoMap.get((r.proveedor ?? "").trim()) ?? null,
     }))
   ));
 });

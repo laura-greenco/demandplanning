@@ -221,12 +221,13 @@ function ResumenTab({
 
   // Provider stats
   const byProveedorAll = useMemo(() => {
-    const map = new Map<string, { articulos: number; cats: Set<CatKey> }>();
+    const map = new Map<string, { articulos: number; cats: Set<CatKey>; activos: number | null }>();
     for (const r of filtered) {
       const key = r.proveedor || "Sin proveedor";
-      const cur = map.get(key) ?? { articulos: 0, cats: new Set<CatKey>() };
+      const cur = map.get(key) ?? { articulos: 0, cats: new Set<CatKey>(), activos: r.articulosActivosProveedor ?? null };
       cur.articulos += 1;
       cur.cats.add(normalizeCat(r.categoria || ""));
+      if (cur.activos === null && r.articulosActivosProveedor != null) cur.activos = r.articulosActivosProveedor;
       map.set(key, cur);
     }
     return [...map.entries()]
@@ -337,7 +338,7 @@ function ResumenTab({
                     </td>
                     <td className="px-4 py-3 text-right font-medium text-foreground tabular-nums">
                       <span className="text-red-700 font-bold">{p.articulos}</span>
-                      <span className="text-muted-foreground font-normal"> / —</span>
+                      <span className="text-muted-foreground font-normal"> / {p.activos != null ? p.activos : "—"}</span>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
@@ -358,7 +359,11 @@ function ResumenTab({
                   <td colSpan={2} className="px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Total</td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     <span className="font-bold text-red-700">{byProveedor.reduce((s, p) => s + p.articulos, 0)}</span>
-                    <span className="text-muted-foreground font-normal"> / —</span>
+                    <span className="text-muted-foreground font-normal">
+                      {" / "}{byProveedor.some((p) => p.activos != null)
+                        ? byProveedor.reduce((s, p) => s + (p.activos ?? 0), 0)
+                        : "—"}
+                    </span>
                   </td>
                   <td className="px-4 py-3 text-right font-bold">100%</td>
                   <td />
@@ -925,7 +930,9 @@ export default function Quiebres() {
               <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">Artículos activos</p>
               {isSummaryLoading
                 ? <Skeleton className="h-9 w-24 mt-1" />
-                : <p className="text-3xl font-black tracking-tight text-muted-foreground">—</p>
+                : summary?.articulosActivos != null
+                  ? <p className="text-3xl font-black tracking-tight text-foreground">{formatNumber(summary.articulosActivos)}</p>
+                  : <p className="text-3xl font-black tracking-tight text-muted-foreground">—</p>
               }
               <p className="text-xs text-muted-foreground mt-1">Universo total del catálogo</p>
             </div>
@@ -934,19 +941,34 @@ export default function Quiebres() {
         </Card>
 
         {/* % de quiebres */}
-        <Card className="shadow-sm border-slate-100 overflow-hidden">
-          <CardContent className="p-0">
-            <div className="bg-slate-50 px-5 py-4">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">% de quiebres</p>
-              {isSummaryLoading
-                ? <Skeleton className="h-9 w-24 mt-1" />
-                : <p className="text-3xl font-black tracking-tight text-muted-foreground">—</p>
-              }
-              <p className="text-xs text-muted-foreground mt-1">Quebrados / artículos activos</p>
-            </div>
-            <div className="h-1 bg-slate-200" />
-          </CardContent>
-        </Card>
+        {(() => {
+          const pct = summary?.pctQuiebres ?? null;
+          const barColor = pct == null ? "bg-slate-200"
+            : pct <= 10 ? "bg-emerald-500"
+            : pct <= 20 ? "bg-amber-500"
+            : "bg-red-500";
+          const textColor = pct == null ? "text-muted-foreground"
+            : pct <= 10 ? "text-emerald-700"
+            : pct <= 20 ? "text-amber-700"
+            : "text-red-700";
+          return (
+            <Card className="shadow-sm border-slate-100 overflow-hidden">
+              <CardContent className="p-0">
+                <div className="bg-slate-50 px-5 py-4">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">% de quiebres</p>
+                  {isSummaryLoading
+                    ? <Skeleton className="h-9 w-24 mt-1" />
+                    : pct != null
+                      ? <p className={`text-3xl font-black tracking-tight ${textColor}`}>{pct.toFixed(1)}%</p>
+                      : <p className="text-3xl font-black tracking-tight text-muted-foreground">—</p>
+                  }
+                  <p className="text-xs text-muted-foreground mt-1">Quebrados / artículos activos</p>
+                </div>
+                <div className={`h-1 ${barColor}`} />
+              </CardContent>
+            </Card>
+          );
+        })()}
       </div>
 
       {/* Secondary strip: proveedores + filtro */}
