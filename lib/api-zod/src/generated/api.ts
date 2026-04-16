@@ -355,6 +355,12 @@ export const GetQuiebresSummaryResponse = zod.object({
   hasData: zod.boolean(),
   articulosActivos: zod.number().nullable(),
   pctQuiebres: zod.number().nullable(),
+  catActivos: zod.object({
+    A_monto: zod.number(),
+    B_monto: zod.number(),
+    C_monto: zod.number(),
+    D_monto: zod.number(),
+  }).nullable(),
 });
 
 export const GetQuiebresTableQueryParams = zod.object({

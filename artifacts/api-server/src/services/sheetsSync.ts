@@ -688,6 +688,7 @@ export async function syncFactCatalogo(): Promise<{ inserted: number; skipped: b
     .filter((r) => r["articulos_activos"] !== undefined)
     .map((r) => ({
       proveedor: clean(r["proveedor"] ?? ""),
+      categoria: clean(r["categoria"] ?? ""),
       articulosActivos: toIntVal(r["articulos_activos"]),
     }));
 

@@ -151,29 +151,34 @@ function CategoryFilter({
 // Category stat card
 // ---------------------------------------------------------------------------
 
+type CatActivos = { A_monto: number; B_monto: number; C_monto: number; D_monto: number } | null;
+
 function CategoryCard({
-  catKey, count, pctDelTotal, articulosActivos, isSelected, onToggle,
+  catKey, count, pctDelTotal, articulosActivos, catActivos, isSelected, onToggle,
 }: {
   catKey: CatKey; count: number; pctDelTotal: number;
-  articulosActivos: number | null; isSelected: boolean; onToggle: () => void;
+  articulosActivos: number | null; catActivos: CatActivos; isSelected: boolean; onToggle: () => void;
 }) {
   const m = CATEGORY_META[catKey];
   const pctDeActivos = articulosActivos != null && articulosActivos > 0
     ? (count / articulosActivos) * 100 : null;
+  const activosCat = catActivos?.[catKey] ?? null;
+  const pctDeActivosCat = activosCat != null && activosCat > 0
+    ? (count / activosCat) * 100 : null;
 
   return (
     <button
       onClick={onToggle}
       className={`w-full text-left rounded-xl overflow-hidden transition-all cursor-pointer ${
         isSelected
-          ? `border-2 ${m.colorBorder} shadow-md`
-          : "border border-border shadow-sm hover:shadow-md hover:border-muted-foreground/30"
+          ? `border-2 ${m.colorBorder} shadow-lg ring-2 ring-offset-1 ${m.colorBorder.replace("border-", "ring-")}`
+          : `border ${m.colorBorder} shadow-sm hover:shadow-md`
       }`}
     >
-      <div className={`${isSelected ? m.colorBg : "bg-card"} px-5 py-5 transition-colors`}>
+      <div className={`${m.colorBg} px-5 py-5`}>
         <div className="flex items-center justify-between mb-4">
           <p className={`text-[10px] font-bold uppercase tracking-widest ${m.colorText}`}>{m.label}</p>
-          <span className={`text-[10px] font-bold rounded-full px-2 py-0.5 border ${m.colorBg} ${m.colorText} ${m.colorBorder}`}>
+          <span className={`text-[10px] font-bold rounded-full px-2 py-0.5 border border-current/30 ${m.colorText} bg-white/40`}>
             {formatNumber(count)} art.
           </span>
         </div>
@@ -183,23 +188,26 @@ function CategoryCard({
           <p className={`text-4xl font-black tabular-nums tracking-tight ${m.colorText}`}>
             {pctDeActivos != null ? pctDeActivos.toFixed(1) + "%" : "—"}
           </p>
-          <p className="text-[10px] text-muted-foreground font-medium mt-0.5">del catálogo activo total</p>
+          <p className={`text-[10px] font-medium mt-0.5 ${m.colorText} opacity-70`}>del catálogo activo total</p>
         </div>
 
-        {/* Métrica 2: % sobre activos de la categoría — pendiente de datos */}
-        <div className="mb-3 pb-3 border-b border-border/50">
-          <p className="text-xl font-bold text-muted-foreground tabular-nums">—</p>
-          <p className="text-[10px] text-muted-foreground font-medium mt-0.5">de activos Cat. {m.short}</p>
+        {/* Métrica 2: % sobre activos de la categoría */}
+        <div className="mb-3 pb-3 border-b border-current/10">
+          <p className={`text-xl font-bold tabular-nums ${m.colorText}`}>
+            {pctDeActivosCat != null ? pctDeActivosCat.toFixed(1) + "%" : "—"}
+          </p>
+          <p className={`text-[10px] font-medium mt-0.5 ${m.colorText} opacity-70`}>
+            de activos Cat. {m.short}
+            {activosCat != null && <span className="opacity-60"> ({formatNumber(activosCat)})</span>}
+          </p>
         </div>
 
         {/* Métrica 3: % del total quebrado — menor jerarquía */}
-        <p className="text-[11px] text-muted-foreground">
-          <span className="font-semibold text-foreground">{pctDelTotal.toFixed(1)}%</span>{" "}del total quebrado
+        <p className={`text-[11px] ${m.colorText} opacity-70`}>
+          <span className="font-semibold opacity-100">{pctDelTotal.toFixed(1)}%</span>{" "}del total quebrado
         </p>
       </div>
-      <div className="h-1.5 bg-muted/40">
-        <div className={`h-full ${m.colorBar} transition-all`} style={{ width: `${Math.min(pctDelTotal, 100)}%` }} />
-      </div>
+      <div className={`h-1.5 ${m.colorBar}`} style={{ opacity: 0.6, width: `${Math.min(pctDelTotal, 100)}%`, minWidth: "8px" }} />
     </button>
   );
 }
@@ -215,6 +223,7 @@ function ResumenTab({
   onClearCats,
   totalBroken,
   articulosActivos,
+  catActivos,
   onProveedorClick,
   isLoading,
 }: {
@@ -224,6 +233,7 @@ function ResumenTab({
   onClearCats: () => void;
   totalBroken: number;
   articulosActivos: number | null;
+  catActivos: CatActivos;
   onProveedorClick: (p: string) => void;
   isLoading: boolean;
 }) {
@@ -303,6 +313,7 @@ function ResumenTab({
             count={s.count}
             pctDelTotal={s.pctDelTotal}
             articulosActivos={articulosActivos}
+            catActivos={catActivos}
             isSelected={selectedCats.includes(s.catKey)}
             onToggle={() => onToggleCat(s.catKey)}
           />
@@ -1052,6 +1063,7 @@ export default function Quiebres() {
           onClearCats={() => setSelectedCats([])}
           totalBroken={total}
           articulosActivos={summary?.articulosActivos ?? null}
+          catActivos={summary?.catActivos ?? null}
           onProveedorClick={handleProveedorClick}
           isLoading={isLoading}
         />

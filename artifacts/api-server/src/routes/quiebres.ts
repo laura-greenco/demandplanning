@@ -38,16 +38,39 @@ router.get("/quiebres/summary", async (req, res): Promise<void> => {
     db.select().from(factCatalogoTable),
   ]);
 
+  // Normalize raw category string to one of the 4 CatKey values
+  function normCat(raw: string): "A_monto" | "B_monto" | "C_monto" | "D_monto" {
+    const c = (raw ?? "").toUpperCase().trim();
+    if (c.startsWith("A")) return "A_monto";
+    if (c.startsWith("B")) return "B_monto";
+    if (c.startsWith("C")) return "C_monto";
+    return "D_monto";
+  }
+
   // Build catalogo map: proveedor → articulosActivos (empty key = global total)
   const catalogoMap = new Map<string, number>();
   let globalActivosFromRows = 0;
+  const catActivosMap: Record<string, number> = { A_monto: 0, B_monto: 0, C_monto: 0, D_monto: 0 };
+  let hasCatData = false;
+
   for (const c of catalogoRows) {
     const key = (c.proveedor ?? "").trim();
     catalogoMap.set(key, c.articulosActivos ?? 0);
     globalActivosFromRows += c.articulosActivos ?? 0;
+    if (c.categoria && c.categoria.trim() !== "") {
+      const catKey = normCat(c.categoria);
+      catActivosMap[catKey] = (catActivosMap[catKey] ?? 0) + (c.articulosActivos ?? 0);
+      hasCatData = true;
+    }
   }
-  // If there's an explicit global row (proveedor = "" or "todos"), use that; else sum providers
+
   const articulosActivos = catalogoRows.length > 0 ? globalActivosFromRows : null;
+  const catActivos = hasCatData ? {
+    A_monto: catActivosMap.A_monto,
+    B_monto: catActivosMap.B_monto,
+    C_monto: catActivosMap.C_monto,
+    D_monto: catActivosMap.D_monto,
+  } : null;
 
   if (all.length === 0) {
     res.json(GetQuiebresSummaryResponse.parse({
@@ -64,6 +87,7 @@ router.get("/quiebres/summary", async (req, res): Promise<void> => {
       hasData: false,
       articulosActivos,
       pctQuiebres: articulosActivos && articulosActivos > 0 ? 0 : null,
+      catActivos,
     }));
     return;
   }
@@ -104,6 +128,7 @@ router.get("/quiebres/summary", async (req, res): Promise<void> => {
     hasData:                all.length > 0,
     articulosActivos,
     pctQuiebres,
+    catActivos,
   }));
 });
 
