@@ -13,4 +13,5 @@ export const factPlanAccionTable = pgTable("fact_plan_accion", {
   cantidadPendienteOc: doublePrecision("cantidad_pendiente_oc").default(0),
   cantidadAPedir: doublePrecision("cantidad_a_pedir").default(0),
   accionSugerida: text("accion_sugerida"),
+  diasDemora: integer("dias_demora"),
 });

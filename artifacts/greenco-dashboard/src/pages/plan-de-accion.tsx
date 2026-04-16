@@ -54,14 +54,21 @@ function catLabel(cat: string) {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function accionBadge(accion: string) {
+function accionBadge(accion: string, diasDemora?: number | null) {
   const s = ACCION_STYLE[accion] ?? {
     bg: "bg-muted", text: "text-muted-foreground", border: "border-border", label: accion,
   };
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide border ${s.bg} ${s.text} ${s.border}`}>
-      {s.label}
-    </span>
+    <div className="inline-flex flex-col items-center gap-1">
+      <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide border ${s.bg} ${s.text} ${s.border}`}>
+        {s.label}
+      </span>
+      {accion === "RECLAMAR_ENTREGA" && diasDemora != null && (
+        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold bg-red-100 text-red-700 border border-red-300 whitespace-nowrap">
+          <Clock className="w-2.5 h-2.5" />{diasDemora} {diasDemora === 1 ? "día vencido" : "días vencido"}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -176,7 +183,7 @@ function ProviderBlock({ proveedor, rows }: { proveedor: string; rows: QuiebresT
                   <td className={`px-4 py-2.5 text-right font-bold ${accionStyle ? accionStyle.text : "text-foreground"}`}>
                     {formatNumber(Math.round(row.cantidadAPedir))} u
                   </td>
-                  <td className="px-4 py-2.5 text-center">{accionBadge(row.accionSugerida)}</td>
+                  <td className="px-4 py-2.5 text-center">{accionBadge(row.accionSugerida, row.diasDemora)}</td>
                 </tr>
               );
             })}

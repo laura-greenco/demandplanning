@@ -652,6 +652,7 @@ export async function syncFactPlanAccion(): Promise<{ inserted: number; skipped:
     cantidadPendienteOc: toNum(r["cantidad_pendiente_oc"]),
     cantidadAPedir:      toNum(r["cantidad_a_pedir"]),
     accionSugerida:      clean(r["accion_sugerida"]),
+    diasDemora:          r["dias_demora"] !== undefined && r["dias_demora"].trim() !== "" ? toIntVal(r["dias_demora"]) : null,
   }));
 
   await db.delete(factPlanAccionTable);

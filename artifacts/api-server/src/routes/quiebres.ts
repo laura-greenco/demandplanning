@@ -115,6 +115,7 @@ router.get("/quiebres/table", async (req, res): Promise<void> => {
       cantidadPendienteOc: r.cantidadPendienteOc ?? 0,
       cantidadAPedir:      r.cantidadAPedir ?? 0,
       accionSugerida:      r.accionSugerida ?? "",
+      diasDemora:          r.diasDemora ?? null,
     }))
   ));
 });

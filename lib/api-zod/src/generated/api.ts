@@ -371,6 +371,7 @@ export const GetQuiebresTableRowSchema = zod.object({
   cantidadPendienteOc: zod.number(),
   cantidadAPedir: zod.number(),
   accionSugerida: zod.string(),
+  diasDemora: zod.number().nullable(),
 });
 
 export const GetQuiebresTableResponse = zod.array(GetQuiebresTableRowSchema);
