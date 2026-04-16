@@ -6,8 +6,11 @@ import {
 import type { QuiebresTableRow } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TrendingDown, Search, ChevronDown, ChevronRight, X } from "lucide-react";
+import { TrendingDown, Search, ChevronDown, ChevronRight, X, Clock, TrendingUp, Inbox } from "lucide-react";
 import { formatNumber } from "@/lib/formatters";
+import {
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine,
+} from "recharts";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -626,13 +629,228 @@ function DetalleTab({
 }
 
 // ---------------------------------------------------------------------------
+// Evolución tab — placeholder (pending historical data source)
+// ---------------------------------------------------------------------------
+
+const MOCK_EVOL = [
+  { semana: "Sem 9",  fecha: "mar",  pct: 16.46 },
+  { semana: "Sem 10", fecha: "mar",  pct: 17.36 },
+  { semana: "Sem 11", fecha: "mar",  pct: 20.29 },
+  { semana: "Sem 12", fecha: "mar",  pct: 20.89 },
+  { semana: "Sem 13", fecha: "mar",  pct: 18.62 },
+  { semana: "Sem 14", fecha: "mar",  pct: 17.67 },
+  { semana: "Sem 14", fecha: "abr",  pct: 13.87 },
+  { semana: "Sem 15", fecha: "abr",  pct: 14.22 },
+];
+
+type EvolPeriod = "4s" | "8s" | "13s";
+const EVOL_PERIODS: { key: EvolPeriod; label: string }[] = [
+  { key: "4s",  label: "4 semanas" },
+  { key: "8s",  label: "8 semanas" },
+  { key: "13s", label: "13 semanas" },
+];
+
+const MOCK_SKU_RANKING = [
+  { rank: 1, sku: "MEF001", descripcion: "Barrita Natural x35g Merluza", proveedor: "ABC Alimentos SRL",  cat: "B_monto", dias: 12 },
+  { rank: 2, sku: "CAR042", descripcion: "Carne Vacuna Molida x500g",   proveedor: "Carnes del Sur SA",   cat: "A_monto", dias: 11 },
+  { rank: 3, sku: "LAC019", descripcion: "Leche Entera x1L Sachet",     proveedor: "Lácteos Andinos",     cat: "A_monto", dias: 10 },
+  { rank: 4, sku: "PAN007", descripcion: "Pan de Molde x600g",          proveedor: "Panadería Central",   cat: "B_monto", dias: 9  },
+  { rank: 5, sku: "CON033", descripcion: "Conserva Atún al Aceite x170g", proveedor: "Mar Azul Ltda.",   cat: "C_monto", dias: 8  },
+  { rank: 6, sku: "SAL011", descripcion: "Salsa de Tomate x500ml",      proveedor: "Alim. Primarios SA",  cat: "C_monto", dias: 7  },
+  { rank: 7, sku: "ACE028", descripcion: "Aceite Girasol x900ml",       proveedor: "Aceites del Norte",   cat: "B_monto", dias: 7  },
+  { rank: 8, sku: "ARR055", descripcion: "Arroz Parboil x1Kg",          proveedor: "Distribuidora Sur",   cat: "D_monto", dias: 6  },
+];
+
+function EvolucionTab() {
+  const [period, setPeriod] = useState<EvolPeriod>("8s");
+  const [pending] = useState(true);
+
+  return (
+    <div className="space-y-6">
+      {/* Info banner */}
+      <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-5 py-4 flex gap-4 items-start">
+        <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shrink-0 mt-0.5">
+          <Inbox className="w-4 h-4 text-amber-700" />
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-amber-900 mb-1">Vista previa — datos de ejemplo</p>
+          <p className="text-xs text-amber-800 leading-relaxed max-w-xl">
+            Esta sección muestra la estructura final. Compartí la fuente de datos histórica (Google Sheets u otro origen) para conectar la evolución real de quiebres semana a semana.
+          </p>
+        </div>
+      </div>
+
+      {/* Period selector + chart card */}
+      <Card className="shadow-sm overflow-hidden">
+        <div className="px-5 py-4 border-b border-border bg-muted/20 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="font-semibold text-sm text-foreground">Promedio semanal de quiebres</p>
+            <p className="text-xs text-muted-foreground mt-0.5">% de artículos quebrados sobre el universo activo</p>
+          </div>
+          <div className="flex items-center gap-1 bg-muted/30 rounded-lg p-1">
+            {EVOL_PERIODS.map(({ key, label }) => (
+              <button
+                key={key}
+                onClick={() => setPeriod(key)}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  period === key
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <CardContent className="p-0">
+          <div className="px-4 pt-6 pb-2 relative">
+            {pending && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[2px] rounded-b-lg">
+                <div className="text-center">
+                  <TrendingUp className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                  <p className="text-xs font-semibold text-muted-foreground">Datos reales pendientes</p>
+                </div>
+              </div>
+            )}
+            <ResponsiveContainer width="100%" height={240}>
+              <AreaChart data={MOCK_EVOL} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="gradQuiebres" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%"  stopColor="#16a34a" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="#16a34a" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                <XAxis
+                  dataKey="semana"
+                  tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tickFormatter={(v) => `${v}%`}
+                  tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={40}
+                  domain={[0, 25]}
+                />
+                <Tooltip
+                  formatter={(v: number) => [`${v.toFixed(2)}%`, "% quiebres"]}
+                  contentStyle={{
+                    background: "hsl(var(--card))",
+                    border: "1px solid hsl(var(--border))",
+                    borderRadius: "8px",
+                    fontSize: "12px",
+                  }}
+                />
+                <ReferenceLine y={15} stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" strokeOpacity={0.5} label={{ value: "objetivo 15%", position: "insideTopRight", fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
+                <Area
+                  type="monotone"
+                  dataKey="pct"
+                  stroke="#16a34a"
+                  strokeWidth={2.5}
+                  fill="url(#gradQuiebres)"
+                  dot={{ fill: "#16a34a", strokeWidth: 0, r: 4 }}
+                  activeDot={{ r: 6, strokeWidth: 0 }}
+                  label={{ fontSize: 10, fill: "hsl(var(--muted-foreground))", formatter: (v: number) => `${v}%` }}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* SKU Ranking */}
+      <Card className="shadow-sm overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-border bg-muted/20 flex items-baseline justify-between">
+          <div>
+            <p className="font-semibold text-sm text-foreground">SKUs con más días en quiebre en el periodo</p>
+            <p className="text-xs text-muted-foreground mt-0.5">De mayor a menor acumulado de días sin stock</p>
+          </div>
+          <span className="text-xs text-muted-foreground">Filtros: proveedor · marca · SKU · categoría</span>
+        </div>
+        <div className="overflow-x-auto relative">
+          {pending && (
+            <div className="absolute inset-0 z-10 bg-background/60 backdrop-blur-[2px] flex items-center justify-center">
+              <p className="text-xs font-semibold text-muted-foreground">Datos reales pendientes</p>
+            </div>
+          )}
+          <table className="w-full text-sm min-w-[600px]">
+            <thead className="bg-muted/20 border-b border-border">
+              <tr>
+                <th className="text-center px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs w-12">#</th>
+                <th className="text-left px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">SKU</th>
+                <th className="text-left px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Descripción</th>
+                <th className="text-left px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Proveedor</th>
+                <th className="text-center px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Cat.</th>
+                <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Días en quiebre</th>
+              </tr>
+            </thead>
+            <tbody>
+              {MOCK_SKU_RANKING.map((row) => {
+                const m = CATEGORY_META[row.cat as CatKey];
+                const maxDias = MOCK_SKU_RANKING[0].dias;
+                return (
+                  <tr key={row.rank} className="border-t border-border hover:bg-muted/20 transition-colors">
+                    <td className="px-4 py-3 text-center">
+                      <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-black ${
+                        row.rank === 1 ? "bg-amber-100 text-amber-700" :
+                        row.rank === 2 ? "bg-slate-100 text-slate-600" :
+                        row.rank === 3 ? "bg-orange-100 text-orange-700" :
+                        "bg-muted text-muted-foreground"
+                      }`}>
+                        {row.rank}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">{row.sku}</td>
+                    <td className="px-4 py-3 text-foreground max-w-[220px] truncate">{row.descripcion}</td>
+                    <td className="px-4 py-3 text-muted-foreground text-xs">{row.proveedor}</td>
+                    <td className="px-4 py-3 text-center">
+                      {m && (
+                        <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold border ${m.colorBg} ${m.colorText} ${m.colorBorder}`}>
+                          {m.short}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <div className="w-20 h-1.5 bg-muted/40 rounded-full overflow-hidden">
+                          <div className="h-full bg-red-400 rounded-full" style={{ width: `${(row.dias / maxDias) * 100}%` }} />
+                        </div>
+                        <span className="font-bold text-foreground tabular-nums w-6 text-right">{row.dias}</span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Main page
 // ---------------------------------------------------------------------------
 
+type PageView = "hoy" | "evolucion";
+
+function formatTimestamp(d: Date): string {
+  return d.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+    + " · "
+    + d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+}
+
 export default function Quiebres() {
+  const [pageView, setPageView] = useState<PageView>("hoy");
   const [activeTab, setActiveTab] = useState<Tab>("resumen");
   const [selectedCats, setSelectedCats] = useState<CatKey[]>([]);
   const [detailProveedor, setDetailProveedor] = useState<string | null>(null);
+  const [loadedAt] = useState(() => new Date());
 
   const { data: summary, isLoading: isSummaryLoading } = useGetQuiebresSummary();
   const { data: tableRows, isLoading: isTableLoading }  = useGetQuiebresTable();
@@ -651,30 +869,55 @@ export default function Quiebres() {
     setDetailProveedor(null);
   };
 
-  // ── No data ──────────────────────────────────────────────────────────────
-  if (!isLoading && !hasData) {
-    return (
-      <div className="space-y-6">
+  return (
+    <div className="space-y-5">
+      {/* Header with page-level tabs */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Quiebres</h1>
-          <p className="text-sm text-muted-foreground mt-1">Artículos con stock en cero o negativo — situación del día</p>
+          <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
+            <Clock className="w-3 h-3" />
+            <span>Última actualización: {formatTimestamp(loadedAt)}</span>
+          </div>
         </div>
+        <div className="flex items-center gap-1 bg-muted/30 rounded-lg p-1 self-center">
+          <button
+            onClick={() => setPageView("hoy")}
+            className={`px-4 py-1.5 rounded-md text-xs font-semibold transition-all ${
+              pageView === "hoy"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Quiebres hoy
+          </button>
+          <button
+            onClick={() => setPageView("evolucion")}
+            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-md text-xs font-semibold transition-all ${
+              pageView === "evolucion"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <TrendingUp className="w-3.5 h-3.5" />
+            Evolución
+          </button>
+        </div>
+      </div>
+
+      {/* Evolución view */}
+      {pageView === "evolucion" && <EvolucionTab />}
+
+      {/* Quiebres hoy view */}
+      {pageView === "hoy" && !isLoading && !hasData && (
         <div className="rounded-lg border border-border bg-muted/10 py-24 text-center">
           <TrendingDown className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
           <p className="text-base font-semibold text-foreground mb-2">Sin datos de quiebres</p>
           <p className="text-sm text-muted-foreground max-w-sm mx-auto">Sincronizá los datos para ver la situación actual.</p>
         </div>
-      </div>
-    );
-  }
+      )}
 
-  return (
-    <div className="space-y-5">
-      {/* Header + top KPIs */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Quiebres</h1>
-        <p className="text-sm text-muted-foreground mt-1">Artículos con stock en cero o negativo — situación del día</p>
-      </div>
+      {pageView === "hoy" && (isLoading || hasData) && (<>
 
       {/* Top KPI cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -790,6 +1033,7 @@ export default function Quiebres() {
           onClearProveedor={handleClearProveedor}
         />
       )}
+    </>)}
     </div>
   );
 }
