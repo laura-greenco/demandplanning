@@ -30,11 +30,19 @@ const ACCION_STYLE: Record<string, { bg: string; text: string; border: string; l
 };
 
 const CATEGORY_COLORS: Record<string, string> = {
-  A: "bg-red-100 text-red-700 border-red-200",
-  B: "bg-amber-100 text-amber-700 border-amber-200",
-  C: "bg-blue-100 text-blue-700 border-blue-200",
-  D: "bg-slate-100 text-slate-600 border-slate-200",
+  A:       "bg-red-100 text-red-700 border-red-200",
+  A_monto: "bg-red-100 text-red-700 border-red-200",
+  B:       "bg-amber-100 text-amber-700 border-amber-200",
+  B_monto: "bg-amber-100 text-amber-700 border-amber-200",
+  C:       "bg-blue-100 text-blue-700 border-blue-200",
+  C_monto: "bg-blue-100 text-blue-700 border-blue-200",
+  D:       "bg-slate-100 text-slate-600 border-slate-200",
+  D_monto: "bg-slate-100 text-slate-600 border-slate-200",
 };
+
+function catLabel(cat: string) {
+  return cat.replace("_monto", "");
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -54,7 +62,7 @@ function accionBadge(accion: string) {
 function catBadge(cat: string) {
   return (
     <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold border ${CATEGORY_COLORS[cat] ?? "bg-muted text-muted-foreground border-border"}`}>
-      {cat}
+      {catLabel(cat)}
     </span>
   );
 }

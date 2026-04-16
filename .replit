@@ -33,3 +33,4 @@ channel = "stable-25_05"
 [userenv.shared]
 OC_SEGUIMIENTO_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSrisseTukDexFLg-wYyhgjJU13BOmiU5eQEpi1ZCIQs1rPNp35HUECSTgxcSTBVlsbmXC7wN6BNvc5/pub?gid=1673550680&single=true&output=csv"
 OC_PENDIENTES_VENCIDAS_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSrisseTukDexFLg-wYyhgjJU13BOmiU5eQEpi1ZCIQs1rPNp35HUECSTgxcSTBVlsbmXC7wN6BNvc5/pub?gid=1183858726&single=true&output=csv"
+FACT_PLAN_ACCION_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSrisseTukDexFLg-wYyhgjJU13BOmiU5eQEpi1ZCIQs1rPNp35HUECSTgxcSTBVlsbmXC7wN6BNvc5/pub?gid=56937461&single=true&output=csv"
