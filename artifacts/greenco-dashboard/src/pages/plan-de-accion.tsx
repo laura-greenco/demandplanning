@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   ShoppingCart, Bell, Clock, BarChart3,
   Package, AlertTriangle, TrendingDown, Inbox,
-  Check, ChevronsUpDown, Ban,
+  Check, ChevronsUpDown, Ban, Download,
 } from "lucide-react";
 import { formatNumber } from "@/lib/formatters";
 
@@ -234,6 +234,60 @@ function ProviderBlock({ proveedor, rows }: { proveedor: string; rows: QuiebresT
 }
 
 // ---------------------------------------------------------------------------
+// CSV export helper
+// ---------------------------------------------------------------------------
+
+function buildCsv(rows: QuiebresTableRow[]): string {
+  const header = [
+    "Proveedor", "Cód. Modelo", "Descripción", "Categoría",
+    "Vta. Semanal (u)", "Lead Time (días)", "Stock Seguridad",
+    "Stock Máximo", "Pend. OC", "A Pedir (u)", "Acción", "Días Demora",
+  ];
+
+  const accionLabel: Record<string, string> = {
+    EMITIR_OC:        "Emitir OC",
+    RECLAMAR_ENTREGA: "Reclamar entrega",
+    ACTUALIZAR_LT:    "Actualizar LT",
+    AJUSTAR_SS:       "Ajustar SS",
+    BLOQUEAR_CATALOGO:"Bloquear catálogo",
+  };
+
+  const escape = (v: string | number | null | undefined): string => {
+    const s = String(v ?? "");
+    return s.includes(",") || s.includes('"') || s.includes("\n")
+      ? `"${s.replace(/"/g, '""')}"`
+      : s;
+  };
+
+  const lines = rows.map((r) => [
+    r.proveedor,
+    r.codModelo,
+    r.descripcion,
+    r.categoria,
+    Math.round(r.ventaSemanal),
+    r.leadTimeDias,
+    Math.round(r.stockSeguridad),
+    Math.round(r.stockMaximo),
+    Math.round(r.cantidadPendienteOc),
+    Math.round(r.cantidadAPedir),
+    accionLabel[r.accionSugerida] ?? r.accionSugerida,
+    r.diasDemora ?? "",
+  ].map(escape).join(","));
+
+  return [header.map(escape).join(","), ...lines].join("\r\n");
+}
+
+function triggerCsvDownload(csv: string, filename: string): void {
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement("a");
+  a.href     = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ---------------------------------------------------------------------------
 // Tab: Abastecimiento (stock-driven actions)
 // ---------------------------------------------------------------------------
 
@@ -389,9 +443,26 @@ function AbastecimientoTab() {
           </button>
         )}
         {hasData && !isLoading && (
-          <span className="ml-auto text-xs text-muted-foreground">
-            {filteredRows.length} artículos · {formatNumber(Math.round(filteredUnidades))} u a pedir
-          </span>
+          <div className="ml-auto flex items-center gap-3">
+            <span className="text-xs text-muted-foreground">
+              {filteredRows.length} artículos · {formatNumber(Math.round(filteredUnidades))} u a pedir
+            </span>
+            <button
+              onClick={() => {
+                const today  = new Date().toISOString().slice(0, 10);
+                const suffix = accionFilter
+                  ? `_${accionFilter.toLowerCase()}`
+                  : proveedorFilter !== "__all__"
+                    ? `_${proveedorFilter.replace(/\s+/g, "_").slice(0, 20).toLowerCase()}`
+                    : "";
+                triggerCsvDownload(buildCsv(filteredRows), `plan_accion${suffix}_${today}.csv`);
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground border border-border rounded-md px-2.5 py-1 hover:bg-muted/30 hover:text-foreground transition-colors"
+            >
+              <Download className="w-3 h-3" />
+              Descargar
+            </button>
+          </div>
         )}
       </div>
 
