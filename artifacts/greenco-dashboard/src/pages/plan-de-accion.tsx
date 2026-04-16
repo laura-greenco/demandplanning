@@ -93,19 +93,35 @@ function ActionCard({
   count,
   colorIcon,
   colorCount,
+  colorBorder,
   loading,
+  isSelected,
+  onClick,
 }: {
   icon: React.ElementType;
   label: string;
   count: number;
   colorIcon: string;
   colorCount: string;
+  colorBorder: string;
   loading: boolean;
+  isSelected: boolean;
+  onClick: () => void;
 }) {
   return (
-    <Card className="shadow-sm">
-      <CardContent className="p-5 flex items-center gap-4">
-        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${colorIcon}`}>
+    <button
+      onClick={onClick}
+      disabled={count === 0}
+      className={`w-full text-left rounded-xl overflow-hidden transition-all ${
+        count === 0
+          ? "opacity-40 cursor-not-allowed"
+          : isSelected
+            ? `border-2 ${colorBorder} shadow-md ring-2 ring-offset-1 ${colorBorder.replace("border-", "ring-")}`
+            : "border border-border shadow-sm hover:shadow-md hover:border-muted-foreground/30 cursor-pointer"
+      }`}
+    >
+      <div className="bg-card p-5 flex items-center gap-4">
+        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${colorIcon} ${isSelected ? "scale-110" : ""} transition-transform`}>
           <Icon className="w-5 h-5" />
         </div>
         <div>
@@ -115,8 +131,8 @@ function ActionCard({
             : <p className={`text-2xl font-bold tracking-tight ${colorCount}`}>{formatNumber(count)}</p>
           }
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </button>
   );
 }
 
@@ -217,7 +233,8 @@ function ProviderBlock({ proveedor, rows }: { proveedor: string; rows: QuiebresT
 function AbastecimientoTab() {
   const [proveedorFilter, setProveedorFilter] = useState("__all__");
   const [categoriaFilter, setCategoriaFilter] = useState("__all__");
-  const [proveedorOpen, setProveedorOpen] = useState(false);
+  const [accionFilter, setAccionFilter]       = useState<string | null>(null);
+  const [proveedorOpen, setProveedorOpen]     = useState(false);
 
   const { data: summary, isLoading: isSummaryLoading } = useGetQuiebresSummary();
   const { data: tableRows, isLoading: isTableLoading }  = useGetQuiebresTable();
@@ -226,14 +243,18 @@ function AbastecimientoTab() {
   const hasData   = summary?.hasData ?? false;
   const isLoading = isSummaryLoading || isTableLoading;
 
+  const toggleAccion = (key: string) =>
+    setAccionFilter((prev) => (prev === key ? null : key));
+
   const filteredRows = useMemo(() => {
     if (!tableRows) return [];
     return tableRows.filter((r) => {
       if (proveedorFilter !== "__all__" && r.proveedor !== proveedorFilter) return false;
       if (categoriaFilter !== "__all__" && r.categoria !== categoriaFilter) return false;
+      if (accionFilter !== null && r.accionSugerida !== accionFilter) return false;
       return true;
     });
-  }, [tableRows, proveedorFilter, categoriaFilter]);
+  }, [tableRows, proveedorFilter, categoriaFilter, accionFilter]);
 
   const groupedByProveedor = useMemo(() => {
     const map = new Map<string, QuiebresTableRow[]>();
@@ -249,13 +270,13 @@ function AbastecimientoTab() {
 
   return (
     <div className="space-y-6">
-      {/* Action cards */}
+      {/* Action cards — clickable to filter */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        <ActionCard icon={ShoppingCart} label="Emitir OC"             count={summary?.emitirOc ?? 0}           colorIcon="bg-blue-100 text-blue-700"       colorCount="text-blue-700"    loading={isSummaryLoading} />
-        <ActionCard icon={Bell}         label="Reclamar entrega"       count={summary?.reclamarEntrega ?? 0}     colorIcon="bg-red-100 text-red-700"         colorCount="text-red-700"     loading={isSummaryLoading} />
-        <ActionCard icon={Clock}        label="Actualizar lead time"   count={summary?.actualizarLt ?? 0}       colorIcon="bg-amber-100 text-amber-700"     colorCount="text-amber-700"   loading={isSummaryLoading} />
-        <ActionCard icon={BarChart3}    label="Ajustar stock de seg."  count={summary?.ajustarSs ?? 0}          colorIcon="bg-emerald-100 text-emerald-700" colorCount="text-emerald-700" loading={isSummaryLoading} />
-        <ActionCard icon={Ban}          label="Bloquear catálogo"      count={summary?.bloquearCatalogo ?? 0}   colorIcon="bg-violet-100 text-violet-700"   colorCount="text-violet-700"  loading={isSummaryLoading} />
+        <ActionCard icon={ShoppingCart} label="Emitir OC"             count={summary?.emitirOc ?? 0}           colorIcon="bg-blue-100 text-blue-700"       colorCount="text-blue-700"    colorBorder="border-blue-400"    loading={isSummaryLoading} isSelected={accionFilter === "EMITIR_OC"}          onClick={() => toggleAccion("EMITIR_OC")} />
+        <ActionCard icon={Bell}         label="Reclamar entrega"       count={summary?.reclamarEntrega ?? 0}     colorIcon="bg-red-100 text-red-700"         colorCount="text-red-700"     colorBorder="border-red-400"     loading={isSummaryLoading} isSelected={accionFilter === "RECLAMAR_ENTREGA"}    onClick={() => toggleAccion("RECLAMAR_ENTREGA")} />
+        <ActionCard icon={Clock}        label="Actualizar lead time"   count={summary?.actualizarLt ?? 0}       colorIcon="bg-amber-100 text-amber-700"     colorCount="text-amber-700"   colorBorder="border-amber-400"   loading={isSummaryLoading} isSelected={accionFilter === "ACTUALIZAR_LT"}       onClick={() => toggleAccion("ACTUALIZAR_LT")} />
+        <ActionCard icon={BarChart3}    label="Ajustar stock de seg."  count={summary?.ajustarSs ?? 0}          colorIcon="bg-emerald-100 text-emerald-700" colorCount="text-emerald-700" colorBorder="border-emerald-400" loading={isSummaryLoading} isSelected={accionFilter === "AJUSTAR_SS"}          onClick={() => toggleAccion("AJUSTAR_SS")} />
+        <ActionCard icon={Ban}          label="Bloquear catálogo"      count={summary?.bloquearCatalogo ?? 0}   colorIcon="bg-violet-100 text-violet-700"   colorCount="text-violet-700"  colorBorder="border-violet-400"  loading={isSummaryLoading} isSelected={accionFilter === "BLOQUEAR_CATALOGO"}   onClick={() => toggleAccion("BLOQUEAR_CATALOGO")} />
       </div>
 
       {/* Unidades a pedir highlight */}
@@ -342,9 +363,9 @@ function AbastecimientoTab() {
             </Command>
           </PopoverContent>
         </Popover>
-        {(proveedorFilter !== "__all__" || categoriaFilter !== "__all__") && (
+        {(proveedorFilter !== "__all__" || categoriaFilter !== "__all__" || accionFilter !== null) && (
           <button
-            onClick={() => { setProveedorFilter("__all__"); setCategoriaFilter("__all__"); }}
+            onClick={() => { setProveedorFilter("__all__"); setCategoriaFilter("__all__"); setAccionFilter(null); }}
             className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
           >
             Limpiar
