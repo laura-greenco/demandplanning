@@ -151,27 +151,56 @@ function CategoryFilter({
 // Category stat card
 // ---------------------------------------------------------------------------
 
-function CategoryCard({ catKey, count, pct }: { catKey: CatKey; count: number; pct: number }) {
+function CategoryCard({
+  catKey, count, pctDelTotal, articulosActivos, isSelected, onToggle,
+}: {
+  catKey: CatKey; count: number; pctDelTotal: number;
+  articulosActivos: number | null; isSelected: boolean; onToggle: () => void;
+}) {
   const m = CATEGORY_META[catKey];
+  const pctDeActivos = articulosActivos != null && articulosActivos > 0
+    ? (count / articulosActivos) * 100 : null;
+
   return (
-    <Card className={`shadow-sm border ${m.colorBorder} overflow-hidden`}>
-      <CardContent className="p-0">
-        <div className={`${m.colorBg} px-5 py-4 flex items-start justify-between gap-2`}>
-          <div>
-            <p className={`text-[10px] font-bold uppercase tracking-widest ${m.colorText} mb-1`}>{m.label}</p>
-            <p className="text-3xl font-bold text-foreground tracking-tight">{formatNumber(count)}</p>
-            <p className="text-xs text-muted-foreground mt-1">artículos en quiebre</p>
-          </div>
-          <div className="text-right">
-            <p className={`text-2xl font-black ${m.colorText} tabular-nums`}>{pct.toFixed(1)}%</p>
-            <p className="text-[10px] text-muted-foreground font-medium">del total</p>
-          </div>
+    <button
+      onClick={onToggle}
+      className={`w-full text-left rounded-xl overflow-hidden transition-all cursor-pointer ${
+        isSelected
+          ? `border-2 ${m.colorBorder} shadow-md`
+          : "border border-border shadow-sm hover:shadow-md hover:border-muted-foreground/30"
+      }`}
+    >
+      <div className={`${isSelected ? m.colorBg : "bg-card"} px-5 py-5 transition-colors`}>
+        <div className="flex items-center justify-between mb-4">
+          <p className={`text-[10px] font-bold uppercase tracking-widest ${m.colorText}`}>{m.label}</p>
+          <span className={`text-[10px] font-bold rounded-full px-2 py-0.5 border ${m.colorBg} ${m.colorText} ${m.colorBorder}`}>
+            {formatNumber(count)} art.
+          </span>
         </div>
-        <div className="h-1.5 bg-muted/40">
-          <div className={`h-full ${m.colorBar} transition-all`} style={{ width: `${Math.min(pct, 100)}%` }} />
+
+        {/* Métrica 1: % sobre catálogo activo total — MÁS IMPORTANTE */}
+        <div className="mb-3">
+          <p className={`text-4xl font-black tabular-nums tracking-tight ${m.colorText}`}>
+            {pctDeActivos != null ? pctDeActivos.toFixed(1) + "%" : "—"}
+          </p>
+          <p className="text-[10px] text-muted-foreground font-medium mt-0.5">del catálogo activo total</p>
         </div>
-      </CardContent>
-    </Card>
+
+        {/* Métrica 2: % sobre activos de la categoría — pendiente de datos */}
+        <div className="mb-3 pb-3 border-b border-border/50">
+          <p className="text-xl font-bold text-muted-foreground tabular-nums">—</p>
+          <p className="text-[10px] text-muted-foreground font-medium mt-0.5">de activos Cat. {m.short}</p>
+        </div>
+
+        {/* Métrica 3: % del total quebrado — menor jerarquía */}
+        <p className="text-[11px] text-muted-foreground">
+          <span className="font-semibold text-foreground">{pctDelTotal.toFixed(1)}%</span>{" "}del total quebrado
+        </p>
+      </div>
+      <div className="h-1.5 bg-muted/40">
+        <div className={`h-full ${m.colorBar} transition-all`} style={{ width: `${Math.min(pctDelTotal, 100)}%` }} />
+      </div>
+    </button>
   );
 }
 
@@ -182,13 +211,19 @@ function CategoryCard({ catKey, count, pct }: { catKey: CatKey; count: number; p
 function ResumenTab({
   allRows,
   selectedCats,
+  onToggleCat,
+  onClearCats,
   totalBroken,
+  articulosActivos,
   onProveedorClick,
   isLoading,
 }: {
   allRows: QuiebresTableRow[];
   selectedCats: CatKey[];
+  onToggleCat: (k: CatKey) => void;
+  onClearCats: () => void;
   totalBroken: number;
+  articulosActivos: number | null;
   onProveedorClick: (p: string) => void;
   isLoading: boolean;
 }) {
@@ -203,21 +238,19 @@ function ResumenTab({
 
   const filteredTotal = filtered.length;
 
-  // Category stats (relative to total broken, not filtered)
+  // Always show all 4 categories — cards act as interactive filter toggles
   const catStats = useMemo(() => {
     const map = new Map<CatKey, number>();
     for (const r of allRows) {
       const k = normalizeCat(r.categoria || "");
       map.set(k, (map.get(k) ?? 0) + 1);
     }
-    return CAT_ORDER
-      .filter((k) => (selectedCats.length === 0 ? map.has(k) : selectedCats.includes(k)))
-      .map((k) => ({
-        catKey: k,
-        count: map.get(k) ?? 0,
-        pct: totalBroken > 0 ? ((map.get(k) ?? 0) / totalBroken) * 100 : 0,
-      }));
-  }, [allRows, selectedCats, totalBroken]);
+    return CAT_ORDER.map((k) => ({
+      catKey: k,
+      count: map.get(k) ?? 0,
+      pctDelTotal: totalBroken > 0 ? ((map.get(k) ?? 0) / totalBroken) * 100 : 0,
+    }));
+  }, [allRows, totalBroken]);
 
   // Provider stats
   const byProveedorAll = useMemo(() => {
@@ -261,25 +294,34 @@ function ResumenTab({
 
   return (
     <div className="space-y-6">
-      {/* Filtered KPI */}
+      {/* Category cards — clickable to filter */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {catStats.map((s) => (
+          <CategoryCard
+            key={s.catKey}
+            catKey={s.catKey}
+            count={s.count}
+            pctDelTotal={s.pctDelTotal}
+            articulosActivos={articulosActivos}
+            isSelected={selectedCats.includes(s.catKey)}
+            onToggle={() => onToggleCat(s.catKey)}
+          />
+        ))}
+      </div>
+
+      {/* Active filter indicator */}
       {selectedCats.length > 0 && (
-        <div className="bg-muted/20 border border-border rounded-lg px-4 py-3 flex items-center gap-3 flex-wrap">
-          <span className="text-sm font-semibold text-foreground">
-            Mostrando {formatNumber(filteredTotal)} artículos
+        <div className="bg-muted/20 border border-border rounded-lg px-4 py-2.5 flex items-center gap-3 flex-wrap">
+          <span className="text-xs font-semibold text-foreground">
+            Filtrando por {selectedCats.map((k) => CATEGORY_META[k].short).join(", ")}
+            {" · "}{formatNumber(filteredTotal)} artículos
           </span>
-          <span className="text-muted-foreground text-sm">
-            ({filteredTotal > 0 && totalBroken > 0 ? ((filteredTotal / totalBroken) * 100).toFixed(1) : 0}% del total quebrado)
-          </span>
-          <div className="flex gap-1 ml-2">
-            {selectedCats.map((k) => catBadge(k))}
-          </div>
+          <button onClick={onClearCats} className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2">
+            Limpiar
+          </button>
         </div>
       )}
 
-      {/* Category cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {catStats.map((s) => <CategoryCard key={s.catKey} {...s} />)}
-      </div>
 
       {/* Provider table */}
       {byProveedorAll.length > 0 && (
@@ -971,24 +1013,6 @@ export default function Quiebres() {
         })()}
       </div>
 
-      {/* Secondary strip: proveedores + filtro */}
-      <div className="flex flex-wrap items-center gap-4 bg-muted/10 border border-border rounded-xl px-5 py-3.5">
-        {isSummaryLoading ? (
-          <Skeleton className="h-7 w-40" />
-        ) : (
-          <>
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Proveedores afectados</p>
-              <p className="text-xl font-bold tracking-tight text-foreground">{summary?.proveedoresAfectados ?? 0}</p>
-            </div>
-            <div className="w-px h-8 bg-border" />
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">Filtrar categoría</p>
-              <CategoryFilter selected={selectedCats} onChange={setSelectedCats} />
-            </div>
-          </>
-        )}
-      </div>
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-border">
@@ -1024,7 +1048,10 @@ export default function Quiebres() {
         <ResumenTab
           allRows={rows}
           selectedCats={selectedCats}
+          onToggleCat={(k) => setSelectedCats((prev) => prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k])}
+          onClearCats={() => setSelectedCats([])}
           totalBroken={total}
+          articulosActivos={summary?.articulosActivos ?? null}
           onProveedorClick={handleProveedorClick}
           isLoading={isLoading}
         />

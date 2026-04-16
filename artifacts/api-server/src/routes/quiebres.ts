@@ -55,6 +55,7 @@ router.get("/quiebres/summary", async (req, res): Promise<void> => {
       reclamarEntrega: 0,
       actualizarLt: 0,
       ajustarSs: 0,
+      bloquearCatalogo: 0,
       totalArticulos: 0,
       totalUnidades: 0,
       proveedoresAfectados: 0,
@@ -69,8 +70,9 @@ router.get("/quiebres/summary", async (req, res): Promise<void> => {
 
   const rows = filterRows(all, { proveedor, categoria });
 
-  const emitirOc        = rows.filter((r) => r.accionSugerida === "EMITIR_OC").length;
-  const reclamarEntrega = rows.filter((r) => r.accionSugerida === "RECLAMAR_ENTREGA").length;
+  const emitirOc          = rows.filter((r) => r.accionSugerida === "EMITIR_OC").length;
+  const reclamarEntrega   = rows.filter((r) => r.accionSugerida === "RECLAMAR_ENTREGA").length;
+  const bloquearCatalogo  = rows.filter((r) => r.accionSugerida === "BLOQUEAR_CATALOGO").length;
   const totalUnidades   = rows.reduce((s, r) => s + (r.cantidadAPedir ?? 0), 0);
   const proveedores     = new Set(rows.map((r) => r.proveedor).filter(Boolean));
 
@@ -93,6 +95,7 @@ router.get("/quiebres/summary", async (req, res): Promise<void> => {
     reclamarEntrega,
     actualizarLt:           0,
     ajustarSs:              0,
+    bloquearCatalogo,
     totalArticulos:         broken,
     totalUnidades,
     proveedoresAfectados:   proveedores.size,

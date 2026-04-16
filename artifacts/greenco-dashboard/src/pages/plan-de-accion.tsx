@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   ShoppingCart, Bell, Clock, BarChart3,
   Package, AlertTriangle, TrendingDown, Inbox,
-  Check, ChevronsUpDown,
+  Check, ChevronsUpDown, Ban,
 } from "lucide-react";
 import { formatNumber } from "@/lib/formatters";
 
@@ -32,6 +32,9 @@ const ACCION_STYLE: Record<string, { bg: string; text: string; border: string; l
   },
   MONITOREAR: {
     bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200", label: "Monitorear",
+  },
+  BLOQUEAR_CATALOGO: {
+    bg: "bg-violet-50", text: "text-violet-700", border: "border-violet-200", label: "Bloquear catálogo",
   },
 };
 
@@ -125,6 +128,7 @@ function ProviderBlock({ proveedor, rows }: { proveedor: string; rows: QuiebresT
   const totalUnidades = rows.reduce((s, r) => s + r.cantidadAPedir, 0);
   const emitir        = rows.filter((r) => r.accionSugerida === "EMITIR_OC").length;
   const reclamar      = rows.filter((r) => r.accionSugerida === "RECLAMAR_ENTREGA").length;
+  const bloquear      = rows.filter((r) => r.accionSugerida === "BLOQUEAR_CATALOGO").length;
 
   return (
     <Card className="shadow-sm overflow-hidden">
@@ -142,6 +146,11 @@ function ProviderBlock({ proveedor, rows }: { proveedor: string; rows: QuiebresT
           {emitir > 0 && (
             <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2 py-0.5">
               <ShoppingCart className="w-3 h-3" />{emitir} emitir OC
+            </span>
+          )}
+          {bloquear > 0 && (
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2 py-0.5">
+              <Ban className="w-3 h-3" />{bloquear} bloquear
             </span>
           )}
         </div>
@@ -241,11 +250,12 @@ function AbastecimientoTab() {
   return (
     <div className="space-y-6">
       {/* Action cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <ActionCard icon={ShoppingCart} label="Emitir OC"             count={summary?.emitirOc ?? 0}        colorIcon="bg-blue-100 text-blue-700"       colorCount="text-blue-700"    loading={isSummaryLoading} />
-        <ActionCard icon={Bell}         label="Reclamar entrega"       count={summary?.reclamarEntrega ?? 0}  colorIcon="bg-red-100 text-red-700"         colorCount="text-red-700"     loading={isSummaryLoading} />
-        <ActionCard icon={Clock}        label="Actualizar lead time"   count={summary?.actualizarLt ?? 0}    colorIcon="bg-amber-100 text-amber-700"     colorCount="text-amber-700"   loading={isSummaryLoading} />
-        <ActionCard icon={BarChart3}    label="Ajustar stock de seg."  count={summary?.ajustarSs ?? 0}       colorIcon="bg-emerald-100 text-emerald-700" colorCount="text-emerald-700" loading={isSummaryLoading} />
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <ActionCard icon={ShoppingCart} label="Emitir OC"             count={summary?.emitirOc ?? 0}           colorIcon="bg-blue-100 text-blue-700"       colorCount="text-blue-700"    loading={isSummaryLoading} />
+        <ActionCard icon={Bell}         label="Reclamar entrega"       count={summary?.reclamarEntrega ?? 0}     colorIcon="bg-red-100 text-red-700"         colorCount="text-red-700"     loading={isSummaryLoading} />
+        <ActionCard icon={Clock}        label="Actualizar lead time"   count={summary?.actualizarLt ?? 0}       colorIcon="bg-amber-100 text-amber-700"     colorCount="text-amber-700"   loading={isSummaryLoading} />
+        <ActionCard icon={BarChart3}    label="Ajustar stock de seg."  count={summary?.ajustarSs ?? 0}          colorIcon="bg-emerald-100 text-emerald-700" colorCount="text-emerald-700" loading={isSummaryLoading} />
+        <ActionCard icon={Ban}          label="Bloquear catálogo"      count={summary?.bloquearCatalogo ?? 0}   colorIcon="bg-violet-100 text-violet-700"   colorCount="text-violet-700"  loading={isSummaryLoading} />
       </div>
 
       {/* Unidades a pedir highlight */}

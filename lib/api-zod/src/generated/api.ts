@@ -346,6 +346,7 @@ export const GetQuiebresSummaryResponse = zod.object({
   reclamarEntrega: zod.number(),
   actualizarLt: zod.number(),
   ajustarSs: zod.number(),
+  bloquearCatalogo: zod.number(),
   totalArticulos: zod.number(),
   totalUnidades: zod.number(),
   proveedoresAfectados: zod.number(),
