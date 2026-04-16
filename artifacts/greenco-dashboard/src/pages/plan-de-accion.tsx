@@ -7,10 +7,15 @@ import {
 import type { QuiebresTableRow } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
+} from "@/components/ui/command";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   ShoppingCart, Bell, Clock, BarChart3,
   Package, AlertTriangle, TrendingDown, Inbox,
+  Check, ChevronsUpDown,
 } from "lucide-react";
 import { formatNumber } from "@/lib/formatters";
 
@@ -196,6 +201,7 @@ function ProviderBlock({ proveedor, rows }: { proveedor: string; rows: QuiebresT
 function AbastecimientoTab() {
   const [proveedorFilter, setProveedorFilter] = useState("__all__");
   const [categoriaFilter, setCategoriaFilter] = useState("__all__");
+  const [proveedorOpen, setProveedorOpen] = useState(false);
 
   const { data: summary, isLoading: isSummaryLoading } = useGetQuiebresSummary();
   const { data: tableRows, isLoading: isTableLoading }  = useGetQuiebresTable();
@@ -276,17 +282,49 @@ function AbastecimientoTab() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={proveedorFilter} onValueChange={setProveedorFilter}>
-          <SelectTrigger className="h-8 text-xs w-52 bg-background">
-            <SelectValue placeholder="Todos los proveedores" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">Todos los proveedores</SelectItem>
-            {(filters?.proveedores ?? []).map((p) => (
-              <SelectItem key={p} value={p}>{p}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Popover open={proveedorOpen} onOpenChange={setProveedorOpen}>
+          <PopoverTrigger asChild>
+            <button
+              role="combobox"
+              aria-expanded={proveedorOpen}
+              className="h-8 w-52 inline-flex items-center justify-between gap-1 rounded-md border border-input bg-background px-3 text-xs text-left font-normal shadow-sm hover:bg-accent hover:text-accent-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            >
+              <span className="truncate">
+                {proveedorFilter === "__all__" ? "Todos los proveedores" : proveedorFilter}
+              </span>
+              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-64 p-0" align="start">
+            <Command>
+              <CommandInput placeholder="Buscar proveedor..." className="h-8 text-xs" />
+              <CommandList>
+                <CommandEmpty className="py-4 text-xs">Sin resultados.</CommandEmpty>
+                <CommandGroup>
+                  <CommandItem
+                    value="Todos los proveedores"
+                    onSelect={() => { setProveedorFilter("__all__"); setProveedorOpen(false); }}
+                    className="text-xs"
+                  >
+                    <Check className={`mr-2 h-3.5 w-3.5 ${proveedorFilter === "__all__" ? "opacity-100" : "opacity-0"}`} />
+                    Todos los proveedores
+                  </CommandItem>
+                  {(filters?.proveedores ?? []).map((p) => (
+                    <CommandItem
+                      key={p}
+                      value={p}
+                      onSelect={(val) => { setProveedorFilter(val); setProveedorOpen(false); }}
+                      className="text-xs"
+                    >
+                      <Check className={`mr-2 h-3.5 w-3.5 ${proveedorFilter === p ? "opacity-100" : "opacity-0"}`} />
+                      {p}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              </CommandList>
+            </Command>
+          </PopoverContent>
+        </Popover>
         {(proveedorFilter !== "__all__" || categoriaFilter !== "__all__") && (
           <button
             onClick={() => { setProveedorFilter("__all__"); setCategoriaFilter("__all__"); }}
