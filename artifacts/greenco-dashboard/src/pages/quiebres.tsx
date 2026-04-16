@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useLocation } from "wouter";
 import {
   useGetQuiebresSummary,
   useGetQuiebresTable,
@@ -386,11 +387,16 @@ function DetalleTab({
   initialProveedor: string | null;
   onClearProveedor: () => void;
 }) {
+  const [, setLocation] = useLocation();
   const [proveedorFilter, setProveedorFilter] = useState(initialProveedor ?? "");
   const [catFilter, setCatFilter] = useState<CatKey[]>([]);
   const [search, setSearch] = useState("");
   const [groupMode, setGroupMode] = useState<GroupMode>("proveedor");
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+
+  // Auto-expand the initial provider group when arriving via click
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
+    () => initialProveedor ? new Set([initialProveedor]) : new Set(),
+  );
 
   // Sync initial proveedor
   const currentFilter = initialProveedor ?? proveedorFilter;
@@ -444,10 +450,18 @@ function DetalleTab({
       <div className="bg-muted/20 border border-border rounded-lg px-4 py-3 flex flex-wrap items-center gap-3">
         {/* Proveedor filter */}
         {initialProveedor ? (
-          <div className="flex items-center gap-2 bg-primary/10 border border-primary/30 rounded-full px-3 py-1">
-            <span className="text-xs font-semibold text-primary">{initialProveedor}</span>
-            <button onClick={onClearProveedor} className="text-primary/60 hover:text-primary transition-colors">
-              <X className="w-3 h-3" />
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 bg-primary/10 border border-primary/30 rounded-full px-3 py-1">
+              <span className="text-xs font-semibold text-primary">{initialProveedor}</span>
+              <button onClick={onClearProveedor} className="text-primary/60 hover:text-primary transition-colors">
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+            <button
+              onClick={() => setLocation("/plan-de-accion")}
+              className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-primary/40 bg-primary/5 text-xs font-semibold text-primary hover:bg-primary/15 transition-colors"
+            >
+              Ver en Plan de acción →
             </button>
           </div>
         ) : (
@@ -532,8 +546,6 @@ function DetalleTab({
           const isOpen = expandedGroups.has(key);
           const catKey = groupMode === "categoria" ? key as CatKey : null;
           const meta = catKey ? CATEGORY_META[catKey] : null;
-          const reclamar = rows.filter((r) => r.accionSugerida === "RECLAMAR_ENTREGA").length;
-          const emitir   = rows.filter((r) => r.accionSugerida === "EMITIR_OC").length;
 
           return (
             <Card key={key} className="shadow-sm overflow-hidden">
@@ -550,69 +562,39 @@ function DetalleTab({
                   )}
                   <span className="font-bold text-sm text-foreground truncate">{meta ? meta.label : key}</span>
                   <span className="text-[11px] text-muted-foreground font-medium shrink-0">
-                    {rows.length} {rows.length === 1 ? "artículo" : "artículos"}
+                    {rows.length} {rows.length === 1 ? "artículo quebrado" : "artículos quebrados"}
                   </span>
-                  {reclamar > 0 && (
-                    <span className="text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-full px-2 py-0.5 shrink-0">
-                      {reclamar} reclamar
-                    </span>
-                  )}
-                  {emitir > 0 && (
-                    <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2 py-0.5 shrink-0">
-                      {emitir} emitir OC
-                    </span>
-                  )}
                 </div>
                 <div className="shrink-0 text-muted-foreground">
                   {isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                 </div>
               </button>
 
-              {/* SKU table */}
+              {/* SKU table — solo cód., descripción y categoría */}
               {isOpen && (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs min-w-[700px]">
+                  <table className="w-full text-xs">
                     <thead className="bg-muted/10 border-b border-border">
                       <tr>
                         {groupMode === "categoria" && (
-                          <th className="text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wider">Proveedor</th>
+                          <th className="text-left px-4 py-2.5 font-semibold text-muted-foreground uppercase tracking-wider">Proveedor</th>
                         )}
-                        <th className="text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wider">Cód. Modelo</th>
-                        <th className="text-left px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wider">Descripción</th>
-                        {groupMode === "proveedor" && (
-                          <th className="text-center px-3 py-2 font-semibold text-muted-foreground uppercase tracking-wider">Cat.</th>
-                        )}
-                        <th className="text-right px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wider">Vta. Semanal</th>
-                        <th className="text-right px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wider">LT (días)</th>
-                        <th className="text-right px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wider">Stock Seg.</th>
-                        <th className="text-right px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wider">Pend. OC</th>
-                        <th className="text-right px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wider">A Pedir</th>
-                        <th className="text-center px-4 py-2 font-semibold text-muted-foreground uppercase tracking-wider">Acción</th>
+                        <th className="text-left px-4 py-2.5 font-semibold text-muted-foreground uppercase tracking-wider w-32">Cód. Modelo</th>
+                        <th className="text-left px-4 py-2.5 font-semibold text-muted-foreground uppercase tracking-wider">Descripción</th>
+                        <th className="text-center px-4 py-2.5 font-semibold text-muted-foreground uppercase tracking-wider w-16">Cat.</th>
                       </tr>
                     </thead>
                     <tbody>
                       {rows.map((row, i) => {
                         const cat = normalizeCat(row.categoria || "");
-                        const as_ = ACCION_STYLE[row.accionSugerida];
-                        const rowBg = row.accionSugerida === "RECLAMAR_ENTREGA" ? "bg-red-50/30" : row.accionSugerida === "EMITIR_OC" ? "bg-blue-50/20" : "";
                         return (
-                          <tr key={i} className={`border-t border-border hover:bg-muted/10 transition-colors ${rowBg}`}>
+                          <tr key={i} className="border-t border-border hover:bg-muted/10 transition-colors">
                             {groupMode === "categoria" && (
-                              <td className="px-4 py-2 text-xs text-muted-foreground font-medium truncate max-w-[160px]" title={row.proveedor}>{row.proveedor}</td>
+                              <td className="px-4 py-2.5 text-muted-foreground font-medium truncate max-w-[160px]" title={row.proveedor}>{row.proveedor}</td>
                             )}
-                            <td className="px-4 py-2 font-mono font-semibold text-foreground">{row.codModelo}</td>
-                            <td className="px-4 py-2 text-foreground max-w-[200px] truncate" title={row.descripcion}>{row.descripcion || "—"}</td>
-                            {groupMode === "proveedor" && (
-                              <td className="px-3 py-2 text-center">{catBadge(cat)}</td>
-                            )}
-                            <td className="px-4 py-2 text-right text-muted-foreground">{formatNumber(Math.round(row.ventaSemanal))} u</td>
-                            <td className="px-4 py-2 text-right text-muted-foreground">{row.leadTimeDias}</td>
-                            <td className="px-4 py-2 text-right text-muted-foreground">{formatNumber(Math.round(row.stockSeguridad))}</td>
-                            <td className="px-4 py-2 text-right text-muted-foreground">{formatNumber(Math.round(row.cantidadPendienteOc))}</td>
-                            <td className={`px-4 py-2 text-right font-bold ${as_ ? as_.text : "text-foreground"}`}>
-                              {formatNumber(Math.round(row.cantidadAPedir))} u
-                            </td>
-                            <td className="px-4 py-2 text-center">{accionBadge(row.accionSugerida)}</td>
+                            <td className="px-4 py-2.5 font-mono font-semibold text-foreground">{row.codModelo}</td>
+                            <td className="px-4 py-2.5 text-foreground" title={row.descripcion}>{row.descripcion || "—"}</td>
+                            <td className="px-4 py-2.5 text-center">{catBadge(cat)}</td>
                           </tr>
                         );
                       })}
