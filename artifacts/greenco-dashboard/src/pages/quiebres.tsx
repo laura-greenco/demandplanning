@@ -304,7 +304,7 @@ function ResumenTab({
                 <tr>
                   <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Proveedor</th>
                   <th className="text-center px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Cat.</th>
-                  <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Artículos quebrados</th>
+                  <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">Quebrados / Activos</th>
                   <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wider text-xs">% del total</th>
                   <th className="w-8" />
                 </tr>
@@ -331,7 +331,10 @@ function ResumenTab({
                         })}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right font-medium text-foreground">{p.articulos}</td>
+                    <td className="px-4 py-3 text-right font-medium text-foreground tabular-nums">
+                      <span className="text-red-700 font-bold">{p.articulos}</span>
+                      <span className="text-muted-foreground font-normal"> / —</span>
+                    </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <div className="w-16 h-1.5 bg-muted/40 rounded-full overflow-hidden">
@@ -349,7 +352,10 @@ function ResumenTab({
               <tfoot className="border-t-2 border-border bg-muted/20">
                 <tr>
                   <td colSpan={2} className="px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Total</td>
-                  <td className="px-4 py-3 text-right font-bold">{byProveedor.reduce((s, p) => s + p.articulos, 0)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    <span className="font-bold text-red-700">{byProveedor.reduce((s, p) => s + p.articulos, 0)}</span>
+                    <span className="text-muted-foreground font-normal"> / —</span>
+                  </td>
                   <td className="px-4 py-3 text-right font-bold">100%</td>
                   <td />
                 </tr>
