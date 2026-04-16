@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   ShoppingCart, Bell, Clock, BarChart3,
-  Package, AlertTriangle, TrendingDown,
+  Package, AlertTriangle, TrendingDown, Inbox,
 } from "lucide-react";
 import { formatNumber } from "@/lib/formatters";
 
@@ -190,10 +190,10 @@ function ProviderBlock({ proveedor, rows }: { proveedor: string; rows: QuiebresT
 }
 
 // ---------------------------------------------------------------------------
-// Page
+// Tab: Abastecimiento (stock-driven actions)
 // ---------------------------------------------------------------------------
 
-export default function PlanDeAccion() {
+function AbastecimientoTab() {
   const [proveedorFilter, setProveedorFilter] = useState("__all__");
   const [categoriaFilter, setCategoriaFilter] = useState("__all__");
 
@@ -227,19 +227,11 @@ export default function PlanDeAccion() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Plan de acción</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Acciones operativas pendientes sobre artículos quebrados
-        </p>
-      </div>
-
       {/* Action cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <ActionCard icon={ShoppingCart} label="Emitir OC"             count={summary?.emitirOc ?? 0}        colorIcon="bg-blue-100 text-blue-700"    colorCount="text-blue-700"    loading={isSummaryLoading} />
-        <ActionCard icon={Bell}         label="Reclamar entrega"       count={summary?.reclamarEntrega ?? 0}  colorIcon="bg-red-100 text-red-700"      colorCount="text-red-700"     loading={isSummaryLoading} />
-        <ActionCard icon={Clock}        label="Actualizar lead time"   count={summary?.actualizarLt ?? 0}    colorIcon="bg-amber-100 text-amber-700"  colorCount="text-amber-700"   loading={isSummaryLoading} />
+        <ActionCard icon={ShoppingCart} label="Emitir OC"             count={summary?.emitirOc ?? 0}        colorIcon="bg-blue-100 text-blue-700"       colorCount="text-blue-700"    loading={isSummaryLoading} />
+        <ActionCard icon={Bell}         label="Reclamar entrega"       count={summary?.reclamarEntrega ?? 0}  colorIcon="bg-red-100 text-red-700"         colorCount="text-red-700"     loading={isSummaryLoading} />
+        <ActionCard icon={Clock}        label="Actualizar lead time"   count={summary?.actualizarLt ?? 0}    colorIcon="bg-amber-100 text-amber-700"     colorCount="text-amber-700"   loading={isSummaryLoading} />
         <ActionCard icon={BarChart3}    label="Ajustar stock de seg."  count={summary?.ajustarSs ?? 0}       colorIcon="bg-emerald-100 text-emerald-700" colorCount="text-emerald-700" loading={isSummaryLoading} />
       </div>
 
@@ -328,9 +320,9 @@ export default function PlanDeAccion() {
       {!isLoading && !hasData && (
         <div className="rounded-lg border border-border bg-muted/10 py-24 text-center">
           <TrendingDown className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-base font-semibold text-foreground mb-2">Sin datos de plan de acción</p>
+          <p className="text-base font-semibold text-foreground mb-2">Sin datos de abastecimiento</p>
           <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-            Sincronizá los datos para ver el plan de acción operativo.
+            Sincronizá los datos para ver el plan operativo.
           </p>
         </div>
       )}
@@ -352,6 +344,105 @@ export default function PlanDeAccion() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Tab: Reclamos (external inputs — vendors / clients)
+// ---------------------------------------------------------------------------
+
+function ReclamosTab() {
+  return (
+    <div className="space-y-6">
+      {/* Info banner */}
+      <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-5 py-4 flex gap-4 items-start">
+        <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shrink-0 mt-0.5">
+          <Inbox className="w-4 h-4 text-amber-700" />
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-amber-900 mb-1">Próximamente: reclamos comerciales</p>
+          <p className="text-xs text-amber-800 leading-relaxed max-w-xl">
+            Esta solapa va a mostrar las alertas que llegan desde vendedores y clientes — quejas por marcas, problemas de disponibilidad reportados externamente y pedidos especiales que no surgen del análisis de stock sino de la demanda real del mercado.
+          </p>
+        </div>
+      </div>
+
+      {/* Placeholder cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {[
+          { label: "Reclamos de clientes", desc: "Faltantes reportados directamente por canales de venta" },
+          { label: "Alertas de vendedores", desc: "Marcas o SKUs señalados por el equipo comercial" },
+          { label: "Prioridad por marca", desc: "Quiebres ponderados por impacto comercial y volumen de reclamo" },
+        ].map((item) => (
+          <Card key={item.label} className="shadow-sm border-dashed opacity-60">
+            <CardContent className="p-5">
+              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">{item.label}</p>
+              <p className="text-xs text-muted-foreground leading-relaxed">{item.desc}</p>
+              <div className="mt-4 h-1.5 bg-muted/40 rounded-full" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <p className="text-xs text-muted-foreground text-center pt-4">
+        Compartí la fuente de datos (Google Sheets u otro origen) para conectar esta sección.
+      </p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Page
+// ---------------------------------------------------------------------------
+
+type PlanTab = "abastecimiento" | "reclamos";
+
+export default function PlanDeAccion() {
+  const [activeTab, setActiveTab] = useState<PlanTab>("abastecimiento");
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Plan de acción</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Acciones operativas sobre artículos quebrados, organizadas por origen
+        </p>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 border-b border-border">
+        <button
+          onClick={() => setActiveTab("abastecimiento")}
+          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all -mb-px ${
+            activeTab === "abastecimiento"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          Abastecimiento
+        </button>
+        <button
+          onClick={() => setActiveTab("reclamos")}
+          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all -mb-px ${
+            activeTab === "reclamos"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
+          }`}
+        >
+          <Inbox className="w-4 h-4" />
+          Reclamos
+          <span className="text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded-full uppercase tracking-wide">
+            Próximo
+          </span>
+        </button>
+      </div>
+
+      {/* Tab content */}
+      {activeTab === "abastecimiento" && <AbastecimientoTab />}
+      {activeTab === "reclamos"       && <ReclamosTab />}
     </div>
   );
 }
