@@ -1020,45 +1020,42 @@ export default function Quiebres() {
         </Card>
 
         {/* Artículos activos */}
-        <Card className="shadow-sm border-slate-100 overflow-hidden">
+        <Card className="shadow-sm border-emerald-100 overflow-hidden">
           <CardContent className="p-0">
-            <div className="bg-slate-50 px-5 py-4">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">Artículos activos</p>
+            <div className="bg-emerald-50 px-5 py-4">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 mb-1">Artículos activos</p>
               {isSummaryLoading
                 ? <Skeleton className="h-9 w-24 mt-1" />
                 : summary?.articulosActivos != null
                   ? <p className="text-3xl font-black tracking-tight text-foreground">{formatNumber(summary.articulosActivos)}</p>
                   : <p className="text-3xl font-black tracking-tight text-muted-foreground">—</p>
               }
-              <p className="text-xs text-muted-foreground mt-1">Universo total del catálogo</p>
+              <p className="text-xs text-emerald-700/60 mt-1">Universo total del catálogo</p>
             </div>
-            <div className="h-1 bg-slate-200" />
+            <div className="h-1 bg-emerald-300" />
           </CardContent>
         </Card>
 
         {/* % de quiebres */}
         {(() => {
           const pct = summary?.pctQuiebres ?? null;
-          const barColor = pct == null ? "bg-slate-200"
-            : pct <= 10 ? "bg-emerald-500"
-            : pct <= 20 ? "bg-amber-500"
-            : "bg-red-500";
-          const textColor = pct == null ? "text-muted-foreground"
-            : pct <= 10 ? "text-emerald-700"
-            : pct <= 20 ? "text-amber-700"
-            : "text-red-700";
+          const bgColor   = pct == null ? "bg-slate-50"    : pct <= 10 ? "bg-emerald-50"  : pct <= 20 ? "bg-amber-50"  : "bg-red-50";
+          const barColor  = pct == null ? "bg-slate-200"   : pct <= 10 ? "bg-emerald-400" : pct <= 20 ? "bg-amber-400" : "bg-red-400";
+          const labelColor= pct == null ? "text-slate-500" : pct <= 10 ? "text-emerald-600": pct <= 20 ? "text-amber-600": "text-red-600";
+          const textColor = pct == null ? "text-muted-foreground" : pct <= 10 ? "text-emerald-700" : pct <= 20 ? "text-amber-700" : "text-red-700";
+          const borderColor=pct == null ? "border-slate-100": pct <= 10 ? "border-emerald-100": pct <= 20 ? "border-amber-100": "border-red-100";
           return (
-            <Card className="shadow-sm border-slate-100 overflow-hidden">
+            <Card className={`shadow-sm ${borderColor} overflow-hidden`}>
               <CardContent className="p-0">
-                <div className="bg-slate-50 px-5 py-4">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">% de quiebres</p>
+                <div className={`${bgColor} px-5 py-4`}>
+                  <p className={`text-[10px] font-bold uppercase tracking-widest ${labelColor} mb-1`}>% de quiebres</p>
                   {isSummaryLoading
                     ? <Skeleton className="h-9 w-24 mt-1" />
                     : pct != null
                       ? <p className={`text-3xl font-black tracking-tight ${textColor}`}>{pct.toFixed(1)}%</p>
                       : <p className="text-3xl font-black tracking-tight text-muted-foreground">—</p>
                   }
-                  <p className="text-xs text-muted-foreground mt-1">Quebrados / artículos activos</p>
+                  <p className={`text-xs mt-1 ${textColor} opacity-60`}>Quebrados / artículos activos</p>
                 </div>
                 <div className={`h-1 ${barColor}`} />
               </CardContent>
