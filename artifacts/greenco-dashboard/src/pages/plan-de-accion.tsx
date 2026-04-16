@@ -130,13 +130,9 @@ function ActionCard({
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-0.5">{label}</p>
           {loading
             ? <Skeleton className="h-7 w-12" />
-            : <p className={`text-2xl font-bold tracking-tight ${colorCount}`}>{formatNumber(count)}</p>
+            : <p className={`text-2xl font-bold tracking-tight leading-none ${colorCount}`}>{formatNumber(count)}</p>
           }
-          {isSelected && filteredCount !== undefined && (
-            <p className={`text-[11px] font-semibold mt-0.5 ${colorCount} opacity-75`}>
-              {formatNumber(filteredCount)} artículos
-            </p>
-          )}
+          <p className="text-[11px] text-muted-foreground mt-0.5">artículos</p>
         </div>
       </div>
     </button>
