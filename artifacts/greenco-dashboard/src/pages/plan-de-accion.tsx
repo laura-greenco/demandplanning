@@ -323,10 +323,7 @@ function AbastecimientoTab() {
     return [...map.entries()].map(([proveedor, rows]) => ({ proveedor, rows }));
   }, [filteredRows]);
 
-  const filteredUnidades    = filteredRows.reduce((s, r) => s + r.cantidadAPedir, 0);
-  const filteredArticulos   = filteredRows.length;
-  const filteredProveedores = new Set(filteredRows.map((r) => r.proveedor).filter(Boolean)).size;
-  const isFiltered          = proveedorFilter !== "__all__" || categoriaFilter !== "__all__" || accionFilter !== null;
+  const filteredUnidades = filteredRows.reduce((s, r) => s + r.cantidadAPedir, 0);
 
   return (
     <div className="space-y-6">
@@ -339,36 +336,6 @@ function AbastecimientoTab() {
         <ActionCard icon={Ban}          label="Bloquear catálogo"      count={summary?.bloquearCatalogo ?? 0}   colorIcon="bg-violet-100 text-violet-700"   colorCount="text-violet-700"  colorBorder="border-violet-400"  loading={isSummaryLoading} isSelected={accionFilter === "BLOQUEAR_CATALOGO"}   filteredCount={accionFilter === "BLOQUEAR_CATALOGO"   ? filteredArticulos : undefined} onClick={() => toggleAccion("BLOQUEAR_CATALOGO")} />
       </div>
 
-      {/* Unidades a pedir highlight */}
-      {!isSummaryLoading && hasData && (
-        <Card className="shadow-sm border-border bg-muted/10">
-          <CardContent className="px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
-                {isFiltered ? "Unidades a pedir (filtrado)" : "Total unidades a pedir"}
-              </p>
-              <p className="text-3xl font-black tracking-tight text-foreground">
-                {formatNumber(Math.round(isFiltered ? filteredUnidades : (summary?.totalUnidades ?? 0)))}
-                {" "}<span className="text-lg font-semibold text-muted-foreground">unidades</span>
-              </p>
-            </div>
-            <div className="flex gap-6">
-              <div className="text-right">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Artículos</p>
-                <p className="text-xl font-bold text-foreground">
-                  {formatNumber(isFiltered ? filteredArticulos : (summary?.totalArticulos ?? 0))}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Proveedores</p>
-                <p className="text-xl font-bold text-foreground">
-                  {isFiltered ? filteredProveedores : (summary?.proveedoresAfectados ?? 0)}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Filter bar */}
       <div className="bg-muted/20 border border-border rounded-lg px-4 py-3 flex flex-wrap items-center gap-3">
