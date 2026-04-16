@@ -321,17 +321,60 @@ function ResumenTab({
       </div>
 
       {/* Active filter indicator */}
-      {selectedCats.length > 0 && (
-        <div className="bg-muted/20 border border-border rounded-lg px-4 py-2.5 flex items-center gap-3 flex-wrap">
-          <span className="text-xs font-semibold text-foreground">
-            Filtrando por {selectedCats.map((k) => CATEGORY_META[k].short).join(", ")}
-            {" · "}{formatNumber(filteredTotal)} artículos
-          </span>
-          <button onClick={onClearCats} className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2">
-            Limpiar
-          </button>
-        </div>
-      )}
+      {selectedCats.length > 0 && (() => {
+        const combinedQuebrados = selectedCats.reduce((s, k) => s + (catStats.find((c) => c.catKey === k)?.count ?? 0), 0);
+        const combinedActivos   = catActivos != null
+          ? selectedCats.reduce((s, k) => s + (catActivos[k] ?? 0), 0)
+          : null;
+        const combinedPct = combinedActivos != null && combinedActivos > 0
+          ? (combinedQuebrados / combinedActivos) * 100 : null;
+        const semColor = combinedPct == null ? "text-muted-foreground"
+          : combinedPct <= 10 ? "text-emerald-700"
+          : combinedPct <= 20 ? "text-amber-700"
+          : "text-red-700";
+        const labels = selectedCats.map((k) => CATEGORY_META[k].short).join(" + ");
+
+        return (
+          <div className="border border-border rounded-xl overflow-hidden shadow-sm">
+            <div className="bg-muted/30 px-4 py-2.5 flex items-center justify-between gap-3 border-b border-border">
+              <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+                Vista combinada · Cat. {labels}
+              </span>
+              <button onClick={onClearCats} className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2">
+                Limpiar
+              </button>
+            </div>
+            <div className="bg-card px-5 py-4 flex flex-wrap items-center gap-6">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-0.5">Quebrados</p>
+                <p className="text-2xl font-black tracking-tight text-foreground">{formatNumber(combinedQuebrados)}</p>
+              </div>
+              <div className="text-muted-foreground text-lg font-light">/</div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-0.5">Activos combinados</p>
+                <p className="text-2xl font-black tracking-tight text-foreground">
+                  {combinedActivos != null ? formatNumber(combinedActivos) : "—"}
+                </p>
+              </div>
+              {combinedPct != null && (
+                <>
+                  <div className="text-muted-foreground text-lg font-light">=</div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-0.5">% de quiebre combinado</p>
+                    <p className={`text-3xl font-black tracking-tight tabular-nums ${semColor}`}>
+                      {combinedPct.toFixed(1)}%
+                    </p>
+                  </div>
+                </>
+              )}
+              <div className="ml-auto text-right">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-0.5">Artículos filtrados</p>
+                <p className="text-base font-bold text-foreground">{formatNumber(filteredTotal)}</p>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
 
       {/* Provider table */}
