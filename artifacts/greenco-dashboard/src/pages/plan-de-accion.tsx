@@ -14,7 +14,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   ShoppingCart, Bell, Clock, BarChart3,
-  Package, AlertTriangle, TrendingDown, Inbox,
+  Package, AlertTriangle, TrendingDown,
   Check, ChevronsUpDown, Ban, Download,
 } from "lucide-react";
 import { formatNumber } from "@/lib/formatters";
@@ -476,58 +476,10 @@ function AbastecimientoTab() {
 }
 
 // ---------------------------------------------------------------------------
-// Tab: Reclamos (external inputs — vendors / clients)
-// ---------------------------------------------------------------------------
-
-function ReclamosTab() {
-  return (
-    <div className="space-y-6">
-      {/* Info banner */}
-      <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-5 py-4 flex gap-4 items-start">
-        <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shrink-0 mt-0.5">
-          <Inbox className="w-4 h-4 text-amber-700" />
-        </div>
-        <div>
-          <p className="text-sm font-semibold text-amber-900 mb-1">Próximamente: reclamos comerciales</p>
-          <p className="text-xs text-amber-800 leading-relaxed max-w-xl">
-            Esta solapa va a mostrar las alertas que llegan desde vendedores y clientes — quejas por marcas, problemas de disponibilidad reportados externamente y pedidos especiales que no surgen del análisis de stock sino de la demanda real del mercado.
-          </p>
-        </div>
-      </div>
-
-      {/* Placeholder cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {[
-          { label: "Reclamos de clientes", desc: "Faltantes reportados directamente por canales de venta" },
-          { label: "Alertas de vendedores", desc: "Marcas o SKUs señalados por el equipo comercial" },
-          { label: "Prioridad por marca", desc: "Quiebres ponderados por impacto comercial y volumen de reclamo" },
-        ].map((item) => (
-          <Card key={item.label} className="shadow-sm border-dashed opacity-60">
-            <CardContent className="p-5">
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">{item.label}</p>
-              <p className="text-xs text-muted-foreground leading-relaxed">{item.desc}</p>
-              <div className="mt-4 h-1.5 bg-muted/40 rounded-full" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <p className="text-xs text-muted-foreground text-center pt-4">
-        Compartí la fuente de datos (Google Sheets u otro origen) para conectar esta sección.
-      </p>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
 
-type PlanTab = "abastecimiento" | "reclamos";
-
 export default function PlanDeAccion() {
-  const [activeTab, setActiveTab] = useState<PlanTab>("abastecimiento");
-
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -538,38 +490,7 @@ export default function PlanDeAccion() {
         </p>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-1 border-b border-border">
-        <button
-          onClick={() => setActiveTab("abastecimiento")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all -mb-px ${
-            activeTab === "abastecimiento"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-          }`}
-        >
-          <BarChart3 className="w-4 h-4" />
-          Abastecimiento
-        </button>
-        <button
-          onClick={() => setActiveTab("reclamos")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition-all -mb-px ${
-            activeTab === "reclamos"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
-          }`}
-        >
-          <Inbox className="w-4 h-4" />
-          Reclamos
-          <span className="text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded-full uppercase tracking-wide">
-            Próximo
-          </span>
-        </button>
-      </div>
-
-      {/* Tab content */}
-      {activeTab === "abastecimiento" && <AbastecimientoTab />}
-      {activeTab === "reclamos"       && <ReclamosTab />}
+      <AbastecimientoTab />
     </div>
   );
 }
