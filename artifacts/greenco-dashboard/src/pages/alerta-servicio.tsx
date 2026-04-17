@@ -628,12 +628,24 @@ function FillRateTab() {
 // Tab: Reclamos Clientes
 // ---------------------------------------------------------------------------
 
+function topFrequency(items: string[]): { name: string; count: number } | null {
+  const valid = items.filter((v) => v && v !== "—");
+  if (valid.length === 0) return null;
+  const freq: Record<string, number> = {};
+  for (const v of valid) freq[v] = (freq[v] ?? 0) + 1;
+  const top = Object.entries(freq).sort((a, b) => b[1] - a[1])[0];
+  return { name: top[0], count: top[1] };
+}
+
 function ReclamosTab() {
   const { rows, loading, error } = useReclamos();
 
   const abiertos    = rows.filter((r) => r.estado === "abierto").length;
   const enProceso   = rows.filter((r) => r.estado === "en_proceso").length;
   const clientesSet = new Set(rows.map((r) => r.cliente)).size;
+
+  const topMarca    = topFrequency(rows.map((r) => r.marca));
+  const topArticulo = topFrequency(rows.map((r) => r.descripcion));
 
   return (
     <div className="space-y-6">
@@ -643,6 +655,27 @@ function ReclamosTab() {
         <KpiCard icon={AlertTriangle}        label="En proceso"         value={loading ? "…" : enProceso}      sub="Siendo gestionados"    color="bg-amber-100 text-amber-700"   />
         <KpiCard icon={Users}                label="Clientes afectados" value={loading ? "…" : clientesSet}    sub="Cadenas con queja"     color="bg-violet-100 text-violet-700" />
       </div>
+
+      {/* Más recurrente */}
+      {!loading && !error && rows.length > 0 && (topMarca || topArticulo) && (
+        <div className="flex flex-wrap gap-3 items-center">
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Más recurrente:</span>
+          {topMarca && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold border rounded-full px-3 py-1 bg-amber-50 text-amber-800 border-amber-200">
+              <span className="text-[9px] font-bold uppercase tracking-widest text-amber-500">Marca</span>
+              {topMarca.name}
+              <span className="ml-0.5 flex items-center justify-center w-4 h-4 rounded-full bg-amber-200 text-amber-800 text-[9px] font-bold">{topMarca.count}</span>
+            </span>
+          )}
+          {topArticulo && topArticulo.name !== "—" && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold border rounded-full px-3 py-1 bg-red-50 text-red-800 border-red-200">
+              <span className="text-[9px] font-bold uppercase tracking-widest text-red-400">Artículo</span>
+              {topArticulo.name}
+              <span className="ml-0.5 flex items-center justify-center w-4 h-4 rounded-full bg-red-200 text-red-800 text-[9px] font-bold">{topArticulo.count}</span>
+            </span>
+          )}
+        </div>
+      )}
 
       <Card className="shadow-sm">
         <CardContent className="p-0">
