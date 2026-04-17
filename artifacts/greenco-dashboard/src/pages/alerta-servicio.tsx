@@ -12,18 +12,6 @@ import {
 
 type Urgencia = "critica" | "moderada" | "baja";
 
-interface AlertaRow {
-  sku: string;
-  descripcion: string;
-  proveedor: string;
-  cat: string;
-  origen: "faltante" | "fill_rate" | "reclamo";
-  urgencia: Urgencia;
-  diasRestantes: number | null;
-  vtaSemanal: number;
-  accion: string;
-}
-
 interface FaltanteRow {
   sku: string;
   descripcion: string;
@@ -56,19 +44,6 @@ interface ReclamoRow {
   urgencia: Urgencia;
   estado: "abierto" | "en_proceso" | "cerrado";
 }
-
-const MOCK_ALERTAS: AlertaRow[] = [
-  { sku: "DIC0107", descripcion: "Avena Instantánea Integral 500g",        proveedor: "AGRO ANCONA SA",      cat: "A", origen: "faltante",  urgencia: "critica",  diasRestantes: 2,  vtaSemanal: 100, accion: "Emitir OC urgente" },
-  { sku: "LAC0234", descripcion: "Leche Descremada UHT 1L",                proveedor: "LÁCTEOS DEL SUR",     cat: "A", origen: "fill_rate", urgencia: "critica",  diasRestantes: 4,  vtaSemanal: 340, accion: "Reclamar entrega" },
-  { sku: "ACE0089", descripcion: "Aceite de Oliva Extra Virgen 500ml",     proveedor: "OLIVOS PATAGONIA",    cat: "A", origen: "reclamo",   urgencia: "critica",  diasRestantes: 3,  vtaSemanal: 210, accion: "Contactar proveedor" },
-  { sku: "DIC0106", descripcion: "Avena Gruesa Integral 500g",             proveedor: "AGRO ANCONA SA",      cat: "A", origen: "faltante",  urgencia: "critica",  diasRestantes: 5,  vtaSemanal: 81,  accion: "Emitir OC urgente" },
-  { sku: "CEP0012", descripcion: "Cereal de Maíz Tostado 350g",            proveedor: "GRANIX ALIMENTOS",    cat: "B", origen: "fill_rate", urgencia: "moderada", diasRestantes: 8,  vtaSemanal: 145, accion: "Monitorear" },
-  { sku: "YOG0055", descripcion: "Yogur Natural Entero 190g",              proveedor: "LÁCTEOS DEL SUR",     cat: "B", origen: "reclamo",   urgencia: "moderada", diasRestantes: 9,  vtaSemanal: 290, accion: "Gestionar reclamo" },
-  { sku: "ARR0101", descripcion: "Arroz Largo Fino 1kg",                   proveedor: "MOLINOS RÍO",         cat: "A", origen: "faltante",  urgencia: "moderada", diasRestantes: 11, vtaSemanal: 520, accion: "Emitir OC" },
-  { sku: "FID0033", descripcion: "Fideos Spaghetti 500g",                  proveedor: "MOLINOS RÍO",         cat: "B", origen: "fill_rate", urgencia: "moderada", diasRestantes: 12, vtaSemanal: 380, accion: "Monitorear" },
-  { sku: "AZU0007", descripcion: "Azúcar Refinada 1kg",                    proveedor: "LEDESMA SA",          cat: "A", origen: "faltante",  urgencia: "baja",     diasRestantes: 16, vtaSemanal: 410, accion: "Programar OC" },
-  { sku: "SAL0003", descripcion: "Sal Marina Ahumada 500g",                proveedor: "SALINAS DEL NORTE",   cat: "C", origen: "reclamo",   urgencia: "baja",     diasRestantes: 18, vtaSemanal: 60,  accion: "Gestionar reclamo" },
-];
 
 const MOCK_FALTANTES: FaltanteRow[] = [
   { sku: "DIC0107", descripcion: "Avena Instantánea Integral 500g",    proveedor: "AGRO ANCONA SA",    cat: "A", urgencia: "critica",  stockActual: 0,    diasCobertura: 0,  vtaSemanal: 100, diasAtras: 0  },
@@ -116,12 +91,6 @@ const URGENCIA_STYLES: Record<Urgencia, { badge: string; dot: string; label: str
   critica:  { badge: "bg-red-100 text-red-700 border-red-200",     dot: "bg-red-500",   label: "Crítica"  },
   moderada: { badge: "bg-amber-100 text-amber-700 border-amber-200", dot: "bg-amber-500", label: "Moderada" },
   baja:     { badge: "bg-slate-100 text-slate-600 border-slate-200", dot: "bg-slate-400", label: "Baja"     },
-};
-
-const ORIGEN_STYLES: Record<AlertaRow["origen"], { label: string; color: string }> = {
-  faltante:  { label: "Faltante op.",  color: "bg-red-100 text-red-700 border-red-200"       },
-  fill_rate: { label: "Falla fill rate", color: "bg-violet-100 text-violet-700 border-violet-200" },
-  reclamo:   { label: "Reclamo cliente", color: "bg-amber-100 text-amber-700 border-amber-200"  },
 };
 
 const ESTADO_STYLES: Record<ReclamoRow["estado"], string> = {
@@ -184,97 +153,209 @@ function KpiCard({
 }
 
 // ---------------------------------------------------------------------------
+// Cross-module SKU ranking (aggregates all three sources)
+// ---------------------------------------------------------------------------
+
+interface SkuRiesgo {
+  sku: string;
+  descripcion: string;
+  proveedor: string;
+  cat: string;
+  faltante: boolean;
+  faltanteUrgencia?: Urgencia;
+  diasCobertura?: number;
+  fillRateBajo: boolean;
+  fillRateVal?: number;
+  reclamo: boolean;
+  reclamoUrgencia?: Urgencia;
+  reclamoCliente?: string;
+  problemCount: number;
+}
+
+const URGENCIA_ORDER: Record<Urgencia, number> = { critica: 3, moderada: 2, baja: 1 };
+
+function buildSkuRanking(): SkuRiesgo[] {
+  const proveedoresConFalla = new Set(MOCK_FILL_RATE.map((f) => f.proveedor));
+  const fillRateByProv      = Object.fromEntries(MOCK_FILL_RATE.map((f) => [f.proveedor, f.fillRate]));
+  const map = new Map<string, SkuRiesgo>();
+
+  for (const f of MOCK_FALTANTES) {
+    map.set(f.sku, {
+      sku: f.sku, descripcion: f.descripcion, proveedor: f.proveedor, cat: f.cat,
+      faltante: true, faltanteUrgencia: f.urgencia, diasCobertura: f.diasCobertura,
+      fillRateBajo: proveedoresConFalla.has(f.proveedor),
+      fillRateVal:  proveedoresConFalla.has(f.proveedor) ? fillRateByProv[f.proveedor] : undefined,
+      reclamo: false, problemCount: 0,
+    });
+  }
+
+  for (const r of MOCK_RECLAMOS) {
+    if (map.has(r.sku)) {
+      const e = map.get(r.sku)!;
+      e.reclamo         = true;
+      e.reclamoUrgencia = r.urgencia;
+      e.reclamoCliente  = r.cliente;
+    } else {
+      map.set(r.sku, {
+        sku: r.sku, descripcion: r.descripcion, proveedor: "—", cat: "—",
+        faltante: false, fillRateBajo: false,
+        reclamo: true, reclamoUrgencia: r.urgencia, reclamoCliente: r.cliente,
+        problemCount: 0,
+      });
+    }
+  }
+
+  for (const e of map.values()) {
+    e.problemCount = [e.faltante, e.fillRateBajo, e.reclamo].filter(Boolean).length;
+  }
+
+  return [...map.values()].sort((a, b) => {
+    if (b.problemCount !== a.problemCount) return b.problemCount - a.problemCount;
+    const scoreA = Math.max(
+      URGENCIA_ORDER[a.faltanteUrgencia ?? "baja"],
+      URGENCIA_ORDER[a.reclamoUrgencia  ?? "baja"],
+    );
+    const scoreB = Math.max(
+      URGENCIA_ORDER[b.faltanteUrgencia ?? "baja"],
+      URGENCIA_ORDER[b.reclamoUrgencia  ?? "baja"],
+    );
+    return scoreB - scoreA;
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Tab: Resumen General
 // ---------------------------------------------------------------------------
 
+const MODULE_TAG: Record<string, { label: string; color: string }> = {
+  faltante:  { label: "Faltante op.",    color: "bg-red-100 text-red-700 border-red-200"          },
+  fill_rate: { label: "Falla fill rate", color: "bg-violet-100 text-violet-700 border-violet-200" },
+  reclamo:   { label: "Reclamo cliente", color: "bg-amber-100 text-amber-700 border-amber-200"    },
+};
+
 function ResumenTab() {
-  const criticas  = MOCK_ALERTAS.filter((a) => a.urgencia === "critica").length;
-  const moderadas = MOCK_ALERTAS.filter((a) => a.urgencia === "moderada").length;
-  const bajas     = MOCK_ALERTAS.filter((a) => a.urgencia === "baja").length;
-  const provAfectados = new Set(MOCK_ALERTAS.map((a) => a.proveedor)).size;
+  const ranking = buildSkuRanking();
+
+  const multiproblema = ranking.filter((r) => r.problemCount >= 2).length;
+  const conFaltante   = ranking.filter((r) => r.faltante).length;
+  const conReclamo    = ranking.filter((r) => r.reclamo).length;
+  const conFillRate   = ranking.filter((r) => r.fillRateBajo).length;
 
   return (
     <div className="space-y-6">
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard icon={BellRing}             label="Total alertas activas"  value={MOCK_ALERTAS.length} sub="Todas las categorías"     color="bg-slate-100 text-slate-700"   />
-        <KpiCard icon={ShieldAlert}          label="Alertas críticas"       value={criticas}             sub="Quiebre en menos de 7 días" color="bg-red-100 text-red-700"      />
-        <KpiCard icon={AlertTriangle}        label="Alertas moderadas"      value={moderadas}            sub="Quiebre en 7–14 días"       color="bg-amber-100 text-amber-700"  />
-        <KpiCard icon={Users}                label="Proveedores afectados"  value={provAfectados}        sub="Con al menos 1 alerta"      color="bg-violet-100 text-violet-700" />
+        <KpiCard icon={ShieldAlert}          label="SKUs con 2+ problemas"     value={multiproblema} sub="Mayor riesgo para el servicio"    color="bg-red-100 text-red-700"       />
+        <KpiCard icon={PackageX}             label="Con faltante operativo"     value={conFaltante}   sub="Stock bajo o agotado"             color="bg-red-100 text-red-700"       />
+        <KpiCard icon={BarChart3}            label="Con falla fill rate"        value={conFillRate}   sub="Proveedor bajo meta"              color="bg-violet-100 text-violet-700" />
+        <KpiCard icon={MessageCircleWarning} label="Con reclamo de cliente"     value={conReclamo}    sub="Queja activa de cadena"           color="bg-amber-100 text-amber-700"   />
       </div>
 
-      {/* Distribución por tipo */}
+      {/* Resumen por módulo */}
       <div className="grid grid-cols-3 gap-4">
-        {(["faltante", "fill_rate", "reclamo"] as AlertaRow["origen"][]).map((origen) => {
-          const items = MOCK_ALERTAS.filter((a) => a.origen === origen);
-          const s = ORIGEN_STYLES[origen];
-          return (
-            <Card key={origen} className="shadow-sm">
-              <CardContent className="p-5">
-                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-3">{s.label}</p>
-                <p className="text-3xl font-bold mb-1">{items.length}</p>
-                <div className="flex gap-2 flex-wrap">
-                  {(["critica", "moderada", "baja"] as Urgencia[]).map((u) => {
-                    const n = items.filter((a) => a.urgencia === u).length;
-                    if (!n) return null;
-                    return (
-                      <span key={u} className={`text-[10px] font-semibold border rounded-full px-2 py-0.5 ${URGENCIA_STYLES[u].badge}`}>
-                        {n} {URGENCIA_STYLES[u].label.toLowerCase()}
-                      </span>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
+        {[
+          { key: "faltante",  label: "Faltantes Operativos", count: conFaltante,   criticas: ranking.filter((r) => r.faltante && r.faltanteUrgencia === "critica").length,   mod: MODULE_TAG.faltante  },
+          { key: "fill_rate", label: "Fallas Fill Rate",     count: conFillRate,   criticas: ranking.filter((r) => r.fillRateBajo && r.faltanteUrgencia === "critica").length, mod: MODULE_TAG.fill_rate },
+          { key: "reclamo",   label: "Reclamos Clientes",    count: conReclamo,    criticas: ranking.filter((r) => r.reclamo && r.reclamoUrgencia === "critica").length,       mod: MODULE_TAG.reclamo   },
+        ].map(({ key, label, count, criticas: crit, mod }) => (
+          <Card key={key} className="shadow-sm">
+            <CardContent className="p-5">
+              <span className={`inline-block text-[10px] font-bold uppercase tracking-wide border rounded-full px-2 py-0.5 mb-3 ${mod.color}`}>{mod.label}</span>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
+              <p className="text-3xl font-bold">{count} <span className="text-sm font-normal text-muted-foreground">SKUs</span></p>
+              {crit > 0 && (
+                <p className="text-xs text-red-600 font-semibold mt-1">{crit} crítico{crit !== 1 ? "s" : ""}</p>
+              )}
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
-      {/* Tabla top alertas */}
+      {/* Ranking de SKUs por problemas */}
       <Card className="shadow-sm">
         <CardContent className="p-0">
           <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-            <p className="text-sm font-bold">Top alertas activas</p>
-            <span className="text-xs text-muted-foreground">Ordenadas por urgencia · datos simulados</span>
+            <div>
+              <p className="text-sm font-bold">SKUs con mayores problemas</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Unificado entre Faltantes · Fill Rate · Reclamos — ordenado por cantidad de módulos afectados</p>
+            </div>
+            <span className="text-xs text-muted-foreground shrink-0 ml-4">datos simulados</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/30">
-                  <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">SKU</th>
+                  <th className="text-center px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide w-10">Rank</th>
+                  <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">SKU</th>
                   <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Descripción</th>
                   <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Proveedor</th>
                   <th className="text-center px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Cat.</th>
-                  <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Origen</th>
-                  <th className="text-center px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Urgencia</th>
-                  <th className="text-right px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Días</th>
-                  <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Acción sugerida</th>
+                  <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Módulos afectados</th>
+                  <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Detalle</th>
                 </tr>
               </thead>
               <tbody>
-                {MOCK_ALERTAS.map((row, i) => {
-                  const os = ORIGEN_STYLES[row.origen];
-                  return (
-                    <tr key={row.sku} className={`border-b border-border last:border-0 ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
-                      <td className="px-5 py-3 font-mono font-semibold text-foreground">{row.sku}</td>
-                      <td className="px-3 py-3 text-foreground max-w-[200px] truncate">{row.descripcion}</td>
-                      <td className="px-3 py-3 text-muted-foreground">{row.proveedor}</td>
-                      <td className="px-3 py-3 text-center"><CatBadge cat={row.cat} /></td>
-                      <td className="px-3 py-3">
-                        <span className={`text-[10px] font-semibold border rounded-full px-2 py-0.5 ${os.color}`}>{os.label}</span>
-                      </td>
-                      <td className="px-3 py-3 text-center"><UrgenciaBadge urgencia={row.urgencia} /></td>
-                      <td className="px-3 py-3 text-right">
-                        {row.diasRestantes !== null ? (
-                          <span className={`font-bold ${row.diasRestantes <= 5 ? "text-red-600" : row.diasRestantes <= 12 ? "text-amber-600" : "text-slate-500"}`}>
-                            {row.diasRestantes}d
+                {ranking.map((row, i) => (
+                  <tr
+                    key={row.sku}
+                    className={`border-b border-border last:border-0 ${
+                      row.problemCount >= 2
+                        ? "bg-red-50/40"
+                        : i % 2 === 0 ? "" : "bg-muted/10"
+                    }`}
+                  >
+                    {/* Rank badge */}
+                    <td className="px-5 py-3 text-center">
+                      <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold ${
+                        i === 0 ? "bg-red-600 text-white" :
+                        i === 1 ? "bg-red-400 text-white" :
+                        i === 2 ? "bg-amber-500 text-white" :
+                        "bg-muted text-muted-foreground"
+                      }`}>{i + 1}</span>
+                    </td>
+                    <td className="px-3 py-3 font-mono font-semibold">{row.sku}</td>
+                    <td className="px-3 py-3 text-foreground max-w-[180px] truncate">{row.descripcion}</td>
+                    <td className="px-3 py-3 text-muted-foreground">{row.proveedor}</td>
+                    <td className="px-3 py-3 text-center">
+                      {row.cat !== "—" ? <CatBadge cat={row.cat} /> : <span className="text-muted-foreground">—</span>}
+                    </td>
+                    {/* Module tags */}
+                    <td className="px-3 py-3">
+                      <div className="flex gap-1 flex-wrap">
+                        {row.faltante && (
+                          <span className={`text-[10px] font-semibold border rounded-full px-1.5 py-0.5 ${MODULE_TAG.faltante.color}`}>
+                            Faltante op.
                           </span>
-                        ) : "—"}
-                      </td>
-                      <td className="px-5 py-3 text-muted-foreground">{row.accion}</td>
-                    </tr>
-                  );
-                })}
+                        )}
+                        {row.fillRateBajo && (
+                          <span className={`text-[10px] font-semibold border rounded-full px-1.5 py-0.5 ${MODULE_TAG.fill_rate.color}`}>
+                            Fill rate {row.fillRateVal}%
+                          </span>
+                        )}
+                        {row.reclamo && (
+                          <span className={`text-[10px] font-semibold border rounded-full px-1.5 py-0.5 ${MODULE_TAG.reclamo.color}`}>
+                            Reclamo
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    {/* Detail */}
+                    <td className="px-5 py-3 text-muted-foreground max-w-[200px]">
+                      <div className="space-y-0.5">
+                        {row.faltante && (
+                          <p>
+                            <UrgenciaBadge urgencia={row.faltanteUrgencia!} />
+                            {" · "}
+                            {row.diasCobertura === 0 ? "Sin stock" : `${row.diasCobertura}d cobertura`}
+                          </p>
+                        )}
+                        {row.reclamo && (
+                          <p className="text-[11px]">Reclamo de {row.reclamoCliente}</p>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
