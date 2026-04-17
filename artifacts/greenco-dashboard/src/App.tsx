@@ -16,6 +16,7 @@ import PlanDeAccion from "@/pages/plan-de-accion";
 import QuiebresPage from "@/pages/quiebres";
 import SobrestockPage from "@/pages/sobrestock";
 import SobrestockPlanPage from "@/pages/sobrestock-plan";
+import AlertaServicioPage from "@/pages/alerta-servicio";
 
 const queryClient = new QueryClient();
 
@@ -33,6 +34,7 @@ function Router() {
         <Route path="/plan-de-accion" component={PlanDeAccion} />
         <Route path="/sobrestock" component={SobrestockPage} />
         <Route path="/sobrestock-plan" component={SobrestockPlanPage} />
+        <Route path="/alerta-servicio" component={AlertaServicioPage} />
         <Route component={NotFound} />
       </Switch>
     </AppLayout>

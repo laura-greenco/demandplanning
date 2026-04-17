@@ -2,7 +2,7 @@ import { useState, type ComponentType } from "react";
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, Users, PackageSearch, Boxes, ClipboardList, AlertTriangle,
-  Filter, X, RefreshCw, CheckCircle2, ChevronDown, Zap, TrendingDown, PackagePlus,
+  Filter, X, RefreshCw, CheckCircle2, ChevronDown, Zap, TrendingDown, PackagePlus, BellRing,
 } from "lucide-react";
 import { useGetFilterOptions } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -33,8 +33,9 @@ function Sidebar() {
   ];
 
   const quiebresItems = [
-    { href: "/quiebres",       label: "Quiebres",       icon: TrendingDown },
-    { href: "/plan-de-accion", label: "Plan de acción", icon: Zap },
+    { href: "/quiebres",        label: "Quiebres",          icon: TrendingDown },
+    { href: "/plan-de-accion",  label: "Plan de acción",    icon: Zap },
+    { href: "/alerta-servicio", label: "Alerta de Servicio", icon: BellRing },
   ];
 
   const sobrestockItems = [
@@ -385,7 +386,7 @@ function SyncOnlyBar() {
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
-  const hideGlobalFilters = location === "/oc" || location === "/oc-pendientes" || location === "/plan-de-accion" || location === "/quiebres" || location === "/sobrestock" || location === "/sobrestock-plan";
+  const hideGlobalFilters = location === "/oc" || location === "/oc-pendientes" || location === "/plan-de-accion" || location === "/quiebres" || location === "/sobrestock" || location === "/sobrestock-plan" || location === "/alerta-servicio";
 
   return (
     <div className="min-h-screen bg-background flex">
