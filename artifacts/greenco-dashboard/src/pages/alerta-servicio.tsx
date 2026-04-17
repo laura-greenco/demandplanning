@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import {
   BellRing, AlertTriangle, TrendingDown, Users,
   PackageX, BarChart3, MessageCircleWarning, ShieldAlert,
-  ArrowUpRight, ArrowDownRight, Minus,
+  ArrowUpRight, ArrowDownRight, Minus, CalendarDays,
 } from "lucide-react";
 
 // ---------------------------------------------------------------------------
@@ -33,6 +33,7 @@ interface FaltanteRow {
   stockActual: number;
   diasCobertura: number;
   vtaSemanal: number;
+  diasAtras: number;
 }
 
 interface FillRateRow {
@@ -70,11 +71,18 @@ const MOCK_ALERTAS: AlertaRow[] = [
 ];
 
 const MOCK_FALTANTES: FaltanteRow[] = [
-  { sku: "DIC0107", descripcion: "Avena Instantánea Integral 500g",    proveedor: "AGRO ANCONA SA",    cat: "A", urgencia: "critica",  stockActual: 0,   diasCobertura: 0,  vtaSemanal: 100 },
-  { sku: "DIC0106", descripcion: "Avena Gruesa Integral 500g",         proveedor: "AGRO ANCONA SA",    cat: "A", urgencia: "critica",  stockActual: 50,  diasCobertura: 4,  vtaSemanal: 81  },
-  { sku: "ARR0101", descripcion: "Arroz Largo Fino 1kg",               proveedor: "MOLINOS RÍO",       cat: "A", urgencia: "moderada", stockActual: 800, diasCobertura: 11, vtaSemanal: 520 },
-  { sku: "AZU0007", descripcion: "Azúcar Refinada 1kg",                proveedor: "LEDESMA SA",        cat: "A", urgencia: "baja",     stockActual: 900, diasCobertura: 16, vtaSemanal: 410 },
-  { sku: "HAR0022", descripcion: "Harina 000 Panadera 1kg",            proveedor: "MOLINOS RÍO",       cat: "B", urgencia: "baja",     stockActual: 640, diasCobertura: 14, vtaSemanal: 330 },
+  { sku: "DIC0107", descripcion: "Avena Instantánea Integral 500g",    proveedor: "AGRO ANCONA SA",    cat: "A", urgencia: "critica",  stockActual: 0,    diasCobertura: 0,  vtaSemanal: 100, diasAtras: 0  },
+  { sku: "DIC0106", descripcion: "Avena Gruesa Integral 500g",         proveedor: "AGRO ANCONA SA",    cat: "A", urgencia: "critica",  stockActual: 50,   diasCobertura: 4,  vtaSemanal: 81,  diasAtras: 0  },
+  { sku: "LAC0234", descripcion: "Leche Descremada UHT 1L",            proveedor: "LÁCTEOS DEL SUR",   cat: "A", urgencia: "critica",  stockActual: 0,    diasCobertura: 0,  vtaSemanal: 340, diasAtras: 1  },
+  { sku: "ACE0089", descripcion: "Aceite de Oliva Extra Virgen 500ml", proveedor: "OLIVOS PATAGONIA",  cat: "A", urgencia: "moderada", stockActual: 120,  diasCobertura: 5,  vtaSemanal: 210, diasAtras: 2  },
+  { sku: "YOG0055", descripcion: "Yogur Natural Entero 190g",          proveedor: "LÁCTEOS DEL SUR",   cat: "B", urgencia: "moderada", stockActual: 400,  diasCobertura: 9,  vtaSemanal: 290, diasAtras: 3  },
+  { sku: "ARR0101", descripcion: "Arroz Largo Fino 1kg",               proveedor: "MOLINOS RÍO",       cat: "A", urgencia: "moderada", stockActual: 800,  diasCobertura: 11, vtaSemanal: 520, diasAtras: 5  },
+  { sku: "CEP0012", descripcion: "Cereal de Maíz Tostado 350g",        proveedor: "GRANIX ALIMENTOS",  cat: "B", urgencia: "moderada", stockActual: 300,  diasCobertura: 8,  vtaSemanal: 145, diasAtras: 6  },
+  { sku: "HAR0022", descripcion: "Harina 000 Panadera 1kg",            proveedor: "MOLINOS RÍO",       cat: "B", urgencia: "baja",     stockActual: 640,  diasCobertura: 14, vtaSemanal: 330, diasAtras: 8  },
+  { sku: "AZU0007", descripcion: "Azúcar Refinada 1kg",                proveedor: "LEDESMA SA",        cat: "A", urgencia: "baja",     stockActual: 900,  diasCobertura: 16, vtaSemanal: 410, diasAtras: 10 },
+  { sku: "FID0033", descripcion: "Fideos Spaghetti 500g",              proveedor: "MOLINOS RÍO",       cat: "B", urgencia: "baja",     stockActual: 1200, diasCobertura: 18, vtaSemanal: 380, diasAtras: 13 },
+  { sku: "SAL0003", descripcion: "Sal Marina Ahumada 500g",            proveedor: "SALINAS DEL NORTE", cat: "C", urgencia: "baja",     stockActual: 500,  diasCobertura: 20, vtaSemanal: 60,  diasAtras: 18 },
+  { sku: "AVC0044", descripcion: "Avena con Canela 400g",              proveedor: "AGRO ANCONA SA",    cat: "C", urgencia: "baja",     stockActual: 280,  diasCobertura: 22, vtaSemanal: 45,  diasAtras: 25 },
 ];
 
 const MOCK_FILL_RATE: FillRateRow[] = [
@@ -280,62 +288,112 @@ function ResumenTab() {
 // Tab: Faltantes Operativos
 // ---------------------------------------------------------------------------
 
+const DATE_PRESETS = [
+  { label: "Hoy",          dias: 0  },
+  { label: "Últimos 7d",   dias: 7  },
+  { label: "Últimos 15d",  dias: 15 },
+  { label: "Últimos 30d",  dias: 30 },
+] as const;
+
 function FaltantesTab() {
-  const criticas = MOCK_FALTANTES.filter((r) => r.urgencia === "critica").length;
+  const [rangoFecha, setRangoFecha] = useState<number>(7);
+
+  const rows = MOCK_FALTANTES.filter((r) => r.diasAtras <= rangoFecha);
+
+  const sinStock  = rows.filter((r) => r.stockActual === 0).length;
+  const criticas  = rows.filter((r) => r.urgencia === "critica").length;
+  const vtaRiesgo = rows.reduce((s, r) => s + r.vtaSemanal, 0);
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard icon={PackageX}     label="SKUs sin stock"       value={MOCK_FALTANTES.filter((r) => r.stockActual === 0).length} sub="Quiebre total"          color="bg-red-100 text-red-700"    />
-        <KpiCard icon={ShieldAlert}  label="Críticos (< 7 días)"   value={criticas}                                                 sub="Requieren acción hoy"  color="bg-red-100 text-red-700"    />
-        <KpiCard icon={AlertTriangle} label="SKUs afectados"       value={MOCK_FALTANTES.length}                                     sub="Con cobertura baja"    color="bg-amber-100 text-amber-700" />
-        <KpiCard icon={TrendingDown}  label="Vta. semanal en riesgo" value={`${MOCK_FALTANTES.reduce((s, r) => s + r.vtaSemanal, 0).toLocaleString("es-AR")} u`} sub="Unidades potenciales" color="bg-violet-100 text-violet-700" />
+      {/* Date filter */}
+      <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <CalendarDays className="w-3.5 h-3.5" />
+          <span className="font-semibold uppercase tracking-wide">Período de detección</span>
+        </div>
+        <div className="flex gap-1">
+          {DATE_PRESETS.map((p) => (
+            <button
+              key={p.dias}
+              onClick={() => setRangoFecha(p.dias)}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md border transition-all ${
+                rangoFecha === p.dias
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-background border-border text-muted-foreground hover:text-foreground hover:border-foreground/30"
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {/* KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiCard icon={PackageX}      label="SKUs sin stock"          value={sinStock}                                           sub="Quiebre total"          color="bg-red-100 text-red-700"       />
+        <KpiCard icon={ShieldAlert}   label="Críticos (< 7 días)"     value={criticas}                                           sub="Requieren acción hoy"   color="bg-red-100 text-red-700"       />
+        <KpiCard icon={AlertTriangle} label="SKUs afectados"           value={rows.length}                                        sub="Con cobertura baja"     color="bg-amber-100 text-amber-700"   />
+        <KpiCard icon={TrendingDown}  label="Vta. semanal en riesgo"  value={`${vtaRiesgo.toLocaleString("es-AR")} u`}           sub="Unidades potenciales"   color="bg-violet-100 text-violet-700" />
+      </div>
+
+      {/* Table */}
       <Card className="shadow-sm">
         <CardContent className="p-0">
           <div className="px-5 py-4 border-b border-border flex items-center justify-between">
             <p className="text-sm font-bold">Artículos con faltante operativo</p>
-            <span className="text-xs text-muted-foreground">Datos simulados</span>
+            <span className="text-xs text-muted-foreground">{rows.length} artículo{rows.length !== 1 ? "s" : ""} · datos simulados</span>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-border bg-muted/30">
-                  <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">SKU</th>
-                  <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Descripción</th>
-                  <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Proveedor</th>
-                  <th className="text-center px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Cat.</th>
-                  <th className="text-right px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Stock actual</th>
-                  <th className="text-right px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Cobertura</th>
-                  <th className="text-right px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Vta. semanal</th>
-                  <th className="text-center px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Urgencia</th>
-                </tr>
-              </thead>
-              <tbody>
-                {MOCK_FALTANTES.map((row, i) => (
-                  <tr key={row.sku} className={`border-b border-border last:border-0 ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
-                    <td className="px-5 py-3 font-mono font-semibold">{row.sku}</td>
-                    <td className="px-3 py-3 text-foreground max-w-[200px] truncate">{row.descripcion}</td>
-                    <td className="px-3 py-3 text-muted-foreground">{row.proveedor}</td>
-                    <td className="px-3 py-3 text-center"><CatBadge cat={row.cat} /></td>
-                    <td className="px-3 py-3 text-right font-semibold">
-                      {row.stockActual === 0
-                        ? <span className="text-red-600 font-bold">Sin stock</span>
-                        : <span>{row.stockActual.toLocaleString("es-AR")} u</span>}
-                    </td>
-                    <td className="px-3 py-3 text-right">
-                      <span className={`font-bold ${row.diasCobertura === 0 ? "text-red-600" : row.diasCobertura <= 7 ? "text-red-500" : row.diasCobertura <= 14 ? "text-amber-600" : "text-slate-500"}`}>
-                        {row.diasCobertura === 0 ? "0 días" : `${row.diasCobertura} días`}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 text-right text-muted-foreground">{row.vtaSemanal.toLocaleString("es-AR")} u</td>
-                    <td className="px-5 py-3 text-center"><UrgenciaBadge urgencia={row.urgencia} /></td>
+
+          {rows.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground">
+              <PackageX className="w-8 h-8 opacity-30" />
+              <p className="text-sm">Sin faltantes detectados en este período</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border bg-muted/30">
+                    <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">SKU</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Descripción</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Proveedor</th>
+                    <th className="text-center px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Cat.</th>
+                    <th className="text-right px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Stock actual</th>
+                    <th className="text-right px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Cobertura</th>
+                    <th className="text-right px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Vta. semanal</th>
+                    <th className="text-center px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Detectado</th>
+                    <th className="text-center px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Urgencia</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.map((row, i) => (
+                    <tr key={row.sku} className={`border-b border-border last:border-0 ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
+                      <td className="px-5 py-3 font-mono font-semibold">{row.sku}</td>
+                      <td className="px-3 py-3 text-foreground max-w-[180px] truncate">{row.descripcion}</td>
+                      <td className="px-3 py-3 text-muted-foreground">{row.proveedor}</td>
+                      <td className="px-3 py-3 text-center"><CatBadge cat={row.cat} /></td>
+                      <td className="px-3 py-3 text-right font-semibold">
+                        {row.stockActual === 0
+                          ? <span className="text-red-600 font-bold">Sin stock</span>
+                          : <span>{row.stockActual.toLocaleString("es-AR")} u</span>}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        <span className={`font-bold ${row.diasCobertura === 0 ? "text-red-600" : row.diasCobertura <= 7 ? "text-red-500" : row.diasCobertura <= 14 ? "text-amber-600" : "text-slate-500"}`}>
+                          {row.diasCobertura === 0 ? "0 días" : `${row.diasCobertura} días`}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-right text-muted-foreground">{row.vtaSemanal.toLocaleString("es-AR")} u</td>
+                      <td className="px-3 py-3 text-center text-muted-foreground">
+                        {row.diasAtras === 0 ? "Hoy" : `Hace ${row.diasAtras}d`}
+                      </td>
+                      <td className="px-5 py-3 text-center"><UrgenciaBadge urgencia={row.urgencia} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
