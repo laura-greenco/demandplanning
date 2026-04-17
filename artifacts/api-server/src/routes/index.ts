@@ -6,6 +6,7 @@ import ocRouter from "./oc";
 import ocPendientesRouter from "./oc-pendientes";
 import quiebresRouter from "./quiebres";
 import reclamosRouter from "./reclamos";
+import alertaRouter from "./alerta";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(ocRouter);
 router.use(ocPendientesRouter);
 router.use(quiebresRouter);
 router.use(reclamosRouter);
+router.use(alertaRouter);
 
 export default router;
