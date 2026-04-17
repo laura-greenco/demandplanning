@@ -40,8 +40,11 @@ interface ReclamoRow {
   cliente: string;
   canal: string;
   vendedor: string;
+  zona: string;
   sku: string;
   descripcion: string;
+  marca: string;
+  faltante: number;
   urgencia: Urgencia;
   estado: "abierto" | "en_proceso" | "cerrado";
 }
@@ -81,8 +84,11 @@ function mapApiReclamo(r: ApiReclamo): ReclamoRow {
     cliente: r.clientName ?? "—",
     canal: r.channel ?? "—",
     vendedor: r.vendedor ?? "—",
+    zona: r.zona ?? "—",
     sku: r.codModelo ?? "—",
-    descripcion: r.productoNombre ?? r.marcaNombre ?? "—",
+    descripcion: r.productoNombre ?? "—",
+    marca: r.marcaNombre ?? "—",
+    faltante: r.quantityMissing ?? 0,
     urgencia,
     estado,
   };
@@ -662,13 +668,15 @@ function ReclamosTab() {
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-border bg-muted/30">
-                    <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">ID</th>
-                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Fecha</th>
+                    <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Fecha</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Cód. Modelo</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Producto</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Marca</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Vendedor</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Zona</th>
+                    <th className="text-right px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Faltante</th>
                     <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Cliente</th>
                     <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Canal</th>
-                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Vendedor</th>
-                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">SKU</th>
-                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Descripción</th>
                     <th className="text-center px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Urgencia</th>
                     <th className="text-center px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Estado</th>
                   </tr>
@@ -676,13 +684,15 @@ function ReclamosTab() {
                 <tbody>
                   {rows.map((row, i) => (
                     <tr key={row.id} className={`border-b border-border last:border-0 ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
-                      <td className="px-5 py-3 font-mono font-semibold text-muted-foreground">{row.id}</td>
-                      <td className="px-3 py-3 text-muted-foreground">{row.fecha}</td>
+                      <td className="px-5 py-3 text-muted-foreground">{row.fecha}</td>
+                      <td className="px-3 py-3 font-mono font-semibold text-foreground">{row.sku}</td>
+                      <td className="px-3 py-3 text-foreground max-w-[200px] truncate">{row.descripcion}</td>
+                      <td className="px-3 py-3 text-muted-foreground">{row.marca}</td>
+                      <td className="px-3 py-3 text-muted-foreground">{row.vendedor}</td>
+                      <td className="px-3 py-3 text-muted-foreground">{row.zona}</td>
+                      <td className="px-3 py-3 text-right font-semibold text-foreground">{row.faltante > 0 ? `${row.faltante} u` : "—"}</td>
                       <td className="px-3 py-3 font-semibold text-foreground">{row.cliente}</td>
                       <td className="px-3 py-3 text-muted-foreground">{row.canal}</td>
-                      <td className="px-3 py-3 text-muted-foreground">{row.vendedor}</td>
-                      <td className="px-3 py-3 font-mono text-foreground">{row.sku}</td>
-                      <td className="px-3 py-3 text-muted-foreground max-w-[180px] truncate">{row.descripcion}</td>
                       <td className="px-3 py-3 text-center"><UrgenciaBadge urgencia={row.urgencia} /></td>
                       <td className="px-5 py-3 text-center">
                         <span className={`text-[10px] font-bold uppercase tracking-wide border rounded-full px-2 py-0.5 ${ESTADO_STYLES[row.estado]}`}>
