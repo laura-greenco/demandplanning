@@ -14,6 +14,8 @@ import OcTracking from "@/pages/oc-tracking";
 import OcPendientes from "@/pages/oc-pendientes";
 import PlanDeAccion from "@/pages/plan-de-accion";
 import QuiebresPage from "@/pages/quiebres";
+import SobrestockPage from "@/pages/sobrestock";
+import SobrestockPlanPage from "@/pages/sobrestock-plan";
 
 const queryClient = new QueryClient();
 
@@ -29,6 +31,8 @@ function Router() {
         <Route path="/oc-pendientes" component={OcPendientes} />
         <Route path="/quiebres" component={QuiebresPage} />
         <Route path="/plan-de-accion" component={PlanDeAccion} />
+        <Route path="/sobrestock" component={SobrestockPage} />
+        <Route path="/sobrestock-plan" component={SobrestockPlanPage} />
         <Route component={NotFound} />
       </Switch>
     </AppLayout>

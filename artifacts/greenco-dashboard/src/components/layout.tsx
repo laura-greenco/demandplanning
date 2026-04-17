@@ -2,7 +2,7 @@ import { useState, type ComponentType } from "react";
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard, Users, PackageSearch, Boxes, ClipboardList, AlertTriangle,
-  Filter, X, RefreshCw, CheckCircle2, ChevronDown, Zap, TrendingDown,
+  Filter, X, RefreshCw, CheckCircle2, ChevronDown, Zap, TrendingDown, PackagePlus,
 } from "lucide-react";
 import { useGetFilterOptions } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -33,8 +33,13 @@ function Sidebar() {
   ];
 
   const quiebresItems = [
-    { href: "/quiebres",      label: "Quiebres",       icon: TrendingDown },
+    { href: "/quiebres",       label: "Quiebres",       icon: TrendingDown },
     { href: "/plan-de-accion", label: "Plan de acción", icon: Zap },
+  ];
+
+  const sobrestockItems = [
+    { href: "/sobrestock",      label: "Sobrestock",       icon: PackagePlus },
+    { href: "/sobrestock-plan", label: "Plan de acción",   icon: Zap },
   ];
 
   const renderNavItem = (item: { href: string; label: string; icon: ComponentType<{ className?: string }> }) => {
@@ -83,6 +88,11 @@ function Sidebar() {
           Quiebres
         </p>
         {quiebresItems.map(renderNavItem)}
+
+        <p className="px-3 pt-4 pb-2 text-[10px] font-semibold tracking-widest uppercase text-muted-foreground">
+          Sobrestock
+        </p>
+        {sobrestockItems.map(renderNavItem)}
       </nav>
 
     </div>
@@ -375,7 +385,7 @@ function SyncOnlyBar() {
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
-  const hideGlobalFilters = location === "/oc" || location === "/oc-pendientes" || location === "/plan-de-accion" || location === "/quiebres";
+  const hideGlobalFilters = location === "/oc" || location === "/oc-pendientes" || location === "/plan-de-accion" || location === "/quiebres" || location === "/sobrestock" || location === "/sobrestock-plan";
 
   return (
     <div className="min-h-screen bg-background flex">
