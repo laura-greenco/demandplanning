@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   BellRing, AlertTriangle, TrendingDown, Users,
   PackageX, BarChart3, MessageCircleWarning, ShieldAlert,
-  ArrowUpRight, ArrowDownRight, Minus, CalendarDays,
+  ArrowUpRight, ArrowDownRight, Minus, CalendarDays, Loader2,
 } from "lucide-react";
 
 // ---------------------------------------------------------------------------
@@ -39,10 +39,74 @@ interface ReclamoRow {
   fecha: string;
   cliente: string;
   canal: string;
+  vendedor: string;
   sku: string;
   descripcion: string;
   urgencia: Urgencia;
   estado: "abierto" | "en_proceso" | "cerrado";
+}
+
+interface ApiReclamo {
+  id: number;
+  reportDate: string;
+  vendedor: string;
+  zona: string;
+  channel: string;
+  clientName: string;
+  marcaNombre: string | null;
+  productoNombre: string | null;
+  codModelo: string | null;
+  quantityMissing: number;
+  status: string;
+  priority: string;
+  managementStatus: string;
+}
+
+function mapApiReclamo(r: ApiReclamo): ReclamoRow {
+  const mgmt = r.managementStatus?.toLowerCase() ?? "";
+  let estado: ReclamoRow["estado"] = "abierto";
+  if (mgmt === "en_proceso" || mgmt === "en proceso") estado = "en_proceso";
+  else if (mgmt === "cerrado" || mgmt === "resuelto" || mgmt === "closed") estado = "cerrado";
+
+  const prio = r.priority?.toLowerCase() ?? "normal";
+  const urgencia: Urgencia = prio === "alto" || prio === "alta" || prio === "high" ? "critica"
+    : prio === "medio" || prio === "media" || prio === "medium" ? "moderada"
+    : "baja";
+
+  const fechaRaw = r.reportDate ? r.reportDate.slice(5, 10).replace("-", "/") : "—";
+
+  return {
+    id: `RCL-${String(r.id).padStart(4, "0")}`,
+    fecha: fechaRaw,
+    cliente: r.clientName ?? "—",
+    canal: r.channel ?? "—",
+    vendedor: r.vendedor ?? "—",
+    sku: r.codModelo ?? "—",
+    descripcion: r.productoNombre ?? r.marcaNombre ?? "—",
+    urgencia,
+    estado,
+  };
+}
+
+function useReclamos() {
+  const [rows, setRows] = useState<ReclamoRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLoading(true);
+    fetch("/api/reclamos/list")
+      .then((r) => r.json())
+      .then((data: { ok: boolean; reports: ApiReclamo[] }) => {
+        if (!data.ok) throw new Error("API error");
+        setRows((data.reports ?? []).map(mapApiReclamo));
+        setError(null);
+      })
+      .catch(() => setError("No se pudo cargar los reclamos"))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return { rows, loading, error };
 }
 
 const MOCK_FALTANTES: FaltanteRow[] = [
@@ -559,57 +623,78 @@ function FillRateTab() {
 // ---------------------------------------------------------------------------
 
 function ReclamosTab() {
-  const abiertos = MOCK_RECLAMOS.filter((r) => r.estado === "abierto").length;
+  const { rows, loading, error } = useReclamos();
+
+  const abiertos    = rows.filter((r) => r.estado === "abierto").length;
+  const enProceso   = rows.filter((r) => r.estado === "en_proceso").length;
+  const clientesSet = new Set(rows.map((r) => r.cliente)).size;
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard icon={MessageCircleWarning} label="Reclamos totales"  value={MOCK_RECLAMOS.length}                                     sub="Este período"      color="bg-slate-100 text-slate-700"   />
-        <KpiCard icon={ShieldAlert}          label="Abiertos"          value={abiertos}                                                  sub="Requieren atención" color="bg-red-100 text-red-700"       />
-        <KpiCard icon={AlertTriangle}        label="En proceso"        value={MOCK_RECLAMOS.filter((r) => r.estado === "en_proceso").length} sub="Siendo gestionados" color="bg-amber-100 text-amber-700"  />
-        <KpiCard icon={Users}                label="Clientes con queja" value={new Set(MOCK_RECLAMOS.map((r) => r.cliente)).size}        sub="Cadenas afectadas" color="bg-violet-100 text-violet-700" />
+        <KpiCard icon={MessageCircleWarning} label="Reclamos totales"   value={loading ? "…" : rows.length}    sub="Stock-Break Reporter"  color="bg-slate-100 text-slate-700"   />
+        <KpiCard icon={ShieldAlert}          label="Abiertos"           value={loading ? "…" : abiertos}       sub="Requieren atención"    color="bg-red-100 text-red-700"       />
+        <KpiCard icon={AlertTriangle}        label="En proceso"         value={loading ? "…" : enProceso}      sub="Siendo gestionados"    color="bg-amber-100 text-amber-700"   />
+        <KpiCard icon={Users}                label="Clientes afectados" value={loading ? "…" : clientesSet}    sub="Cadenas con queja"     color="bg-violet-100 text-violet-700" />
       </div>
 
       <Card className="shadow-sm">
         <CardContent className="p-0">
           <div className="px-5 py-4 border-b border-border flex items-center justify-between">
             <p className="text-sm font-bold">Reclamos de clientes</p>
-            <span className="text-xs text-muted-foreground">Datos simulados</span>
+            {loading
+              ? <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="w-3 h-3 animate-spin" />Cargando…</span>
+              : error
+                ? <span className="text-xs text-red-500">{error}</span>
+                : <span className="text-xs text-muted-foreground">{rows.length} reclamo{rows.length !== 1 ? "s" : ""} · Stock-Break Reporter</span>
+            }
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-border bg-muted/30">
-                  <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">ID</th>
-                  <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Fecha</th>
-                  <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Cliente</th>
-                  <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Canal</th>
-                  <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">SKU</th>
-                  <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Descripción</th>
-                  <th className="text-center px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Urgencia</th>
-                  <th className="text-center px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {MOCK_RECLAMOS.map((row, i) => (
-                  <tr key={row.id} className={`border-b border-border last:border-0 ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
-                    <td className="px-5 py-3 font-mono font-semibold text-muted-foreground">{row.id}</td>
-                    <td className="px-3 py-3 text-muted-foreground">{row.fecha}</td>
-                    <td className="px-3 py-3 font-semibold text-foreground">{row.cliente}</td>
-                    <td className="px-3 py-3 text-muted-foreground">{row.canal}</td>
-                    <td className="px-3 py-3 font-mono text-foreground">{row.sku}</td>
-                    <td className="px-3 py-3 text-muted-foreground max-w-[180px] truncate">{row.descripcion}</td>
-                    <td className="px-3 py-3 text-center"><UrgenciaBadge urgencia={row.urgencia} /></td>
-                    <td className="px-5 py-3 text-center">
-                      <span className={`text-[10px] font-bold uppercase tracking-wide border rounded-full px-2 py-0.5 ${ESTADO_STYLES[row.estado]}`}>
-                        {ESTADO_LABELS[row.estado]}
-                      </span>
-                    </td>
+
+          {!loading && !error && rows.length === 0 && (
+            <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground">
+              <MessageCircleWarning className="w-8 h-8 opacity-30" />
+              <p className="text-sm">Sin reclamos registrados</p>
+            </div>
+          )}
+
+          {!loading && rows.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border bg-muted/30">
+                    <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">ID</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Fecha</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Cliente</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Canal</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Vendedor</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">SKU</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Descripción</th>
+                    <th className="text-center px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Urgencia</th>
+                    <th className="text-center px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Estado</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.map((row, i) => (
+                    <tr key={row.id} className={`border-b border-border last:border-0 ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
+                      <td className="px-5 py-3 font-mono font-semibold text-muted-foreground">{row.id}</td>
+                      <td className="px-3 py-3 text-muted-foreground">{row.fecha}</td>
+                      <td className="px-3 py-3 font-semibold text-foreground">{row.cliente}</td>
+                      <td className="px-3 py-3 text-muted-foreground">{row.canal}</td>
+                      <td className="px-3 py-3 text-muted-foreground">{row.vendedor}</td>
+                      <td className="px-3 py-3 font-mono text-foreground">{row.sku}</td>
+                      <td className="px-3 py-3 text-muted-foreground max-w-[180px] truncate">{row.descripcion}</td>
+                      <td className="px-3 py-3 text-center"><UrgenciaBadge urgencia={row.urgencia} /></td>
+                      <td className="px-5 py-3 text-center">
+                        <span className={`text-[10px] font-bold uppercase tracking-wide border rounded-full px-2 py-0.5 ${ESTADO_STYLES[row.estado]}`}>
+                          {ESTADO_LABELS[row.estado]}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

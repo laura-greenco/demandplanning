@@ -71,6 +71,26 @@ Configured in `artifacts/api-server/src/config/dataSources.ts`:
 - `mes_oc` and `anio_oc` derived from ISO week string (YYYY-Www) during sync
 - Filter dropdowns filter out empty strings with `.filter(Boolean)`
 
+### Extended Sections
+- **Gestión de OCs**: `/oc` (Seguimiento), `/oc-pendientes` (Pendientes Vencidas) — data from Google Sheets CSV, no GlobalFilters
+- **Quiebres**: `/quiebres`, `/plan-de-accion` (Abastecimiento tab), `/alerta-servicio` (4 tabs: Resumen General, Faltantes Operativos, Fallas Fill Rate, Reclamos Clientes)
+- **Sobrestock**: `/sobrestock`, `/sobrestock-plan` — no GlobalFilters
+
+### Reclamos Integration (Stock-Break Reporter)
+External Replit: `https://8c3b699c-2e35-46dc-8cbd-ef68cb7baef2-00-32o80ooz5mjob.worf.replit.dev`
+- API endpoint: `/api/reportes-greenco` (header: `x-api-key`)
+- Credentials stored as env vars: `STOCK_BREAK_API_URL`, `STOCK_BREAK_API_KEY`
+- Backend proxy route: `GET /api/reclamos/list` and `GET /api/reclamos/summary`
+- Frontend: `useReclamos()` hook in `alerta-servicio.tsx` → maps `ApiReclamo` → `ReclamoRow`
+- Schema: id, reportDate, vendedor, zona, channel, clientName, marcaNombre, productoNombre, codModelo, quantityMissing, status, priority, managementStatus
+
+### API Endpoints (beyond dashboard)
+- `GET /api/oc` — OC Seguimiento from CSV
+- `GET /api/oc-pendientes` — OC Pendientes Vencidas from CSV
+- `GET /api/quiebres` — Quiebres from CSV (FACT_PLAN_ACCION_CSV_URL / FACT_CATALOGO_CSV_URL)
+- `GET /api/reclamos/list` — Real reclamos from Stock-Break Reporter (proxied)
+- `GET /api/reclamos/summary` — Aggregated reclamos summary
+
 ## Key Commands
 
 - `pnpm run typecheck` — full typecheck across all packages
