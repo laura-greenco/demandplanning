@@ -6,7 +6,6 @@ const router: IRouter = Router();
 
 // ---------------------------------------------------------------------------
 // Argentine national holidays 2024-2027
-// (ISO format YYYY-MM-DD, updated annually in production)
 // ---------------------------------------------------------------------------
 const AR_HOLIDAYS = new Set([
   // 2024
@@ -33,13 +32,12 @@ const AR_HOLIDAYS = new Set([
 function isBusinessDay(d: Date): boolean {
   const dow = d.getDay();
   if (dow === 0 || dow === 6) return false;
-  const key = d.toISOString().slice(0, 10);
-  return !AR_HOLIDAYS.has(key);
+  return !AR_HOLIDAYS.has(d.toISOString().slice(0, 10));
 }
 
 /**
- * Count business days between two ISO date strings (inclusive of start, exclusive of end).
- * Returns the number of working days a delivery took.
+ * Count business days between two ISO date strings.
+ * Counts from the day after fecha_oc up to and including fecha_recepcion.
  */
 function businessDaysBetween(fechaOcStr: string, fechaRecepcionStr: string): number {
   const start = new Date(fechaOcStr + "T00:00:00Z");
@@ -48,7 +46,7 @@ function businessDaysBetween(fechaOcStr: string, fechaRecepcionStr: string): num
 
   let count = 0;
   const cur = new Date(start);
-  cur.setUTCDate(cur.getUTCDate() + 1); // start counting the day after OC
+  cur.setUTCDate(cur.getUTCDate() + 1);
   while (cur <= end) {
     if (isBusinessDay(cur)) count++;
     cur.setUTCDate(cur.getUTCDate() + 1);
@@ -56,33 +54,42 @@ function businessDaysBetween(fechaOcStr: string, fechaRecepcionStr: string): num
   return count;
 }
 
-/**
- * Convert a calendar-day LT to approximate business days.
- * Used to convert ltPactadoCorridos to a comparable hab value.
- * Approximation: 5/7 working days per calendar day.
- */
+/** Convert contracted calendar days to approximate business days (5/7 factor). */
 function calToHab(corridos: number): number {
   return Math.round(corridos * (5 / 7));
 }
 
+type LtProvRow = {
+  proveedor:    string;
+  pctTardias:   number;
+  ltRealHabAvg: number;
+  ltSugerido:   number;
+  ltPactadoHab: number;
+  nRecepciones:  number;
+  nTardias:     number;
+  clasificacion: "ACTUALIZAR" | "MONITOREAR";
+};
+
 // ---------------------------------------------------------------------------
 // GET /plan/lead-time-alert
-// Returns proveedores where ≥ 60% of their last 8 recepciones are late.
-// "Late" = lt_real_hab > lt_pactado_hab (converted from corridos).
+// Returns proveedores grouped by tier:
+//   actualizar  → pct_tardías ≥ 60%  (aparece en el plan)
+//   monitorear  → 30% ≤ pct < 60%   (solo vista de proveedores)
+//   puntual     → < 30%              (ignorado)
 // ---------------------------------------------------------------------------
 
-router.get("/plan/lead-time-alert", async (req, res): Promise<void> => {
+router.get("/plan/lead-time-alert", async (_req, res): Promise<void> => {
   const all = await db
     .select()
     .from(dashRecepcionesTable)
     .orderBy(sql`fecha_recepcion DESC`);
 
   if (all.length === 0) {
-    res.json({ proveedores: [], hasData: false });
+    res.json({ actualizar: [], monitorear: [], hasData: false });
     return;
   }
 
-  // Group by proveedor, keep only last 8 recepciones each
+  // Group by proveedor, keep only last 8 recepciones each (already sorted DESC)
   const byProv = new Map<string, typeof all>();
   for (const r of all) {
     const key = (r.proveedor ?? "").trim();
@@ -92,15 +99,8 @@ router.get("/plan/lead-time-alert", async (req, res): Promise<void> => {
     if (arr.length < 8) arr.push(r);
   }
 
-  const result: {
-    proveedor:      string;
-    pctTardias:     number;
-    ltRealHabAvg:   number;
-    ltSugerido:     number;
-    ltPactadoHab:   number;
-    nRecepciones:   number;
-    nTardias:       number;
-  }[] = [];
+  const actualizar: LtProvRow[] = [];
+  const monitorear: LtProvRow[] = [];
 
   for (const [proveedor, rows] of byProv) {
     if (rows.length === 0) continue;
@@ -119,37 +119,45 @@ router.get("/plan/lead-time-alert", async (req, res): Promise<void> => {
 
       const pactado = r.ltPactadoCorridos ?? 0;
       const pactHab = pactado > 0 ? calToHab(pactado) : 0;
-      ltPactHab = pactHab; // use last seen value per proveedor (same for all OCs)
+      ltPactHab = pactHab;
 
       if (pactHab > 0 && ltRealHab > pactHab) tardias++;
-      else if (pactHab === 0 && ltRealHab > 0) tardias++; // no pactado: any delivery > 0 days counts
+      else if (pactHab === 0 && ltRealHab > 0) tardias++;
     }
 
     if (validCount === 0) continue;
 
-    const pctTardias   = tardias / validCount;
+    const pctFrac      = tardias / validCount;
+    const pctTardias   = Math.round(pctFrac * 100);
     const ltRealHabAvg = sumLtHab / validCount;
     const ltSugerido   = Math.ceil(ltRealHabAvg);
 
-    if (pctTardias >= 0.6) {
-      result.push({
-        proveedor,
-        pctTardias:   Math.round(pctTardias * 100),
-        ltRealHabAvg: Math.round(ltRealHabAvg * 10) / 10,
-        ltSugerido,
-        ltPactadoHab: ltPactHab,
-        nRecepciones:  validCount,
-        nTardias:      tardias,
-      });
+    const entry: LtProvRow = {
+      proveedor,
+      pctTardias,
+      ltRealHabAvg: Math.round(ltRealHabAvg * 10) / 10,
+      ltSugerido,
+      ltPactadoHab: ltPactHab,
+      nRecepciones: validCount,
+      nTardias:     tardias,
+      clasificacion: pctFrac >= 0.6 ? "ACTUALIZAR" : "MONITOREAR",
+    };
+
+    if (pctFrac >= 0.6) {
+      actualizar.push(entry);
+    } else if (pctFrac >= 0.3) {
+      monitorear.push(entry);
     }
+    // pctFrac < 0.3 → PUNTUAL, ignored
   }
 
-  // Sort by pctTardias DESC, then ltSugerido DESC
-  result.sort((a, b) =>
-    b.pctTardias - a.pctTardias || b.ltSugerido - a.ltSugerido,
-  );
+  const sortFn = (a: LtProvRow, b: LtProvRow) =>
+    b.pctTardias - a.pctTardias || b.ltSugerido - a.ltSugerido;
 
-  res.json({ proveedores: result, hasData: all.length > 0 });
+  actualizar.sort(sortFn);
+  monitorear.sort(sortFn);
+
+  res.json({ actualizar, monitorear, hasData: all.length > 0 });
 });
 
 export default router;
