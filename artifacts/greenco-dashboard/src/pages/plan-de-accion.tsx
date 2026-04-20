@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   useGetQuiebresSummary,
   useGetQuiebresTable,
@@ -16,6 +16,7 @@ import {
   ShoppingCart, Bell, Clock, BarChart3,
   Package, AlertTriangle, TrendingDown,
   Check, ChevronsUpDown, Ban, Download,
+  Loader2, ArrowRight,
 } from "lucide-react";
 import { formatNumber } from "@/lib/formatters";
 
@@ -80,6 +81,164 @@ function catBadge(cat: string) {
     <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold border ${CATEGORY_COLORS[cat] ?? "bg-muted text-muted-foreground border-border"}`}>
       {catLabel(cat)}
     </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Lead-time alert hook
+// ---------------------------------------------------------------------------
+
+interface LtAlertRow {
+  proveedor:    string;
+  pctTardias:   number;
+  ltRealHabAvg: number;
+  ltSugerido:   number;
+  ltPactadoHab: number;
+  nRecepciones:  number;
+  nTardias:     number;
+}
+
+function useLeadTimeAlert() {
+  const [rows, setRows]       = useState<LtAlertRow[]>([]);
+  const [hasData, setHasData] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError]     = useState<string | null>(null);
+
+  useEffect(() => {
+    setLoading(true);
+    fetch("/api/plan/lead-time-alert")
+      .then((r) => r.json())
+      .then((d) => {
+        setRows(d.proveedores ?? []);
+        setHasData(d.hasData ?? false);
+      })
+      .catch(() => setError("No se pudo cargar los datos de lead time"))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return { rows, hasData, loading, error };
+}
+
+// ---------------------------------------------------------------------------
+// Lead-time alert section
+// ---------------------------------------------------------------------------
+
+function LeadTimeAlertSection() {
+  const { rows, hasData, loading, error } = useLeadTimeAlert();
+
+  return (
+    <div className="space-y-4">
+      {/* Section header */}
+      <div className="flex items-center gap-3">
+        <div className="p-2 rounded-lg bg-amber-100 text-amber-700">
+          <Clock className="w-4 h-4" />
+        </div>
+        <div>
+          <h2 className="text-base font-bold text-foreground">Actualizar lead time</h2>
+          <p className="text-xs text-muted-foreground">
+            Proveedores con ≥ 60% de entregas tardías en las últimas 8 recepciones — LT sugerido en días hábiles
+          </p>
+        </div>
+        {loading && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground ml-auto" />}
+        {!loading && !error && hasData && (
+          <span className="ml-auto text-xs text-muted-foreground">{rows.length} proveedor{rows.length !== 1 ? "es" : ""} · datos reales</span>
+        )}
+      </div>
+
+      {/* Error */}
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}</div>
+      )}
+
+      {/* No data loaded yet */}
+      {!loading && !error && !hasData && (
+        <div className="rounded-lg border border-border bg-muted/10 py-12 text-center">
+          <Clock className="w-10 h-10 text-muted-foreground mx-auto mb-3 opacity-40" />
+          <p className="text-sm font-semibold text-foreground mb-1">Sin recepciones registradas</p>
+          <p className="text-xs text-muted-foreground max-w-xs mx-auto">
+            Sincronizá la hoja "recepciones" para calcular el cumplimiento de lead times por proveedor.
+          </p>
+        </div>
+      )}
+
+      {/* All good — no proveedores to update */}
+      {!loading && !error && hasData && rows.length === 0 && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 flex items-center gap-3">
+          <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
+            <Clock className="w-4 h-4 text-emerald-700" />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-emerald-800">Lead times bajo control</p>
+            <p className="text-xs text-emerald-700">Ningún proveedor supera el 60% de entregas tardías.</p>
+          </div>
+        </div>
+      )}
+
+      {/* Table */}
+      {!loading && !error && rows.length > 0 && (
+        <Card className="shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs min-w-[680px]">
+              <thead className="bg-muted/30 border-b border-border">
+                <tr>
+                  <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Proveedor</th>
+                  <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wide">% Tardías</th>
+                  <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Entregas tardías</th>
+                  <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wide">LT actual (h.h.)</th>
+                  <th className="text-center px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wide"> </th>
+                  <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wide">LT sugerido (h.h.)</th>
+                  <th className="text-right px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">N° recepciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, i) => {
+                  const pctColor =
+                    row.pctTardias >= 90 ? "text-red-600 font-bold" :
+                    row.pctTardias >= 75 ? "text-orange-600 font-bold" :
+                    "text-amber-600 font-semibold";
+                  const barWidth = `${Math.min(row.pctTardias, 100)}%`;
+                  return (
+                    <tr key={row.proveedor} className={`border-b border-border last:border-0 ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
+                      <td className="px-5 py-3 font-semibold text-foreground max-w-[200px] truncate">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5 whitespace-nowrap">
+                            ACTUALIZAR
+                          </span>
+                          {row.proveedor}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <div className="w-16 h-1.5 rounded-full bg-muted/40 overflow-hidden">
+                            <div className="h-full rounded-full bg-amber-400" style={{ width: barWidth }} />
+                          </div>
+                          <span className={pctColor}>{row.pctTardias}%</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right text-muted-foreground">
+                        {row.nTardias} / {row.nRecepciones}
+                      </td>
+                      <td className="px-4 py-3 text-right text-muted-foreground">
+                        {row.ltPactadoHab > 0 ? `${row.ltPactadoHab} d` : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-center text-muted-foreground">
+                        <ArrowRight className="w-3.5 h-3.5 mx-auto text-amber-500" />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <span className="inline-flex items-center gap-1 text-amber-700 font-bold text-sm">
+                          {row.ltSugerido} d
+                        </span>
+                      </td>
+                      <td className="px-5 py-3 text-right text-muted-foreground">{row.nRecepciones}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
   );
 }
 
@@ -481,7 +640,7 @@ function AbastecimientoTab() {
 
 export default function PlanDeAccion() {
   return (
-    <div className="space-y-5">
+    <div className="space-y-8">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Plan de acción</h1>
@@ -491,6 +650,11 @@ export default function PlanDeAccion() {
       </div>
 
       <AbastecimientoTab />
+
+      {/* Divider */}
+      <div className="border-t border-border" />
+
+      <LeadTimeAlertSection />
     </div>
   );
 }

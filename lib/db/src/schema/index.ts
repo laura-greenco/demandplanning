@@ -6,3 +6,4 @@ export * from "./dashOcCabecera";
 export * from "./dashOcPendientesVencidas";
 export * from "./factPlanAccion";
 export * from "./factCatalogo";
+export * from "./dashRecepciones";
