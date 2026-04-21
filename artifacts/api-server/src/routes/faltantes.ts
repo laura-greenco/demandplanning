@@ -55,14 +55,20 @@ function parseDateDayFirst(val: string | undefined): string | null {
 
 function toInt(val: string | undefined): number {
   if (!val || val.trim() === "") return 0;
-  const n = parseInt(val.replace(/[^\d.-]/g, ""), 10);
+  // Strip anything that isn't a digit or minus
+  const n = parseInt(val.replace(/[^\d-]/g, ""), 10);
   return isNaN(n) ? 0 : n;
 }
 
 function toFloat(val: string | undefined): number {
   if (!val || val.trim() === "") return 0;
-  // Handle locale formats: 1.234,56 → 1234.56
-  const clean = val.replace(/\./g, "").replace(",", ".");
+  const clean = val.trim();
+  // Detect Argentine locale (dot=thousands, comma=decimal): e.g. "1.234,56"
+  if (/\d\.\d{3},/.test(clean) || /,\d{1,2}$/.test(clean)) {
+    const n = parseFloat(clean.replace(/\./g, "").replace(",", "."));
+    return isNaN(n) ? 0 : n;
+  }
+  // Standard format: dot is decimal separator (e.g. "22093.96")
   const n = parseFloat(clean.replace(/[^\d.-]/g, ""));
   return isNaN(n) ? 0 : n;
 }
