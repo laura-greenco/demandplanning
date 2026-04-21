@@ -8,6 +8,7 @@ import quiebresRouter from "./quiebres";
 import reclamosRouter from "./reclamos";
 import alertaRouter from "./alerta";
 import planRouter from "./plan";
+import faltantesRouter from "./faltantes";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(quiebresRouter);
 router.use(reclamosRouter);
 router.use(alertaRouter);
 router.use(planRouter);
+router.use(faltantesRouter);
 
 export default router;

@@ -1,10 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   BellRing, AlertTriangle, TrendingDown, Users,
   PackageX, BarChart3, MessageCircleWarning, ShieldAlert,
-  ArrowUpRight, ArrowDownRight, Minus, Loader2,
+  ArrowUpRight, ArrowDownRight, Minus, Loader2, Hash, RefreshCw,
 } from "lucide-react";
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
+} from "recharts";
 
 // ---------------------------------------------------------------------------
 // Types & mock data
@@ -487,71 +490,271 @@ function ResumenTab() {
 }
 
 // ---------------------------------------------------------------------------
+// Hook: Faltantes Operativos CSV (Google Sheets)
+// ---------------------------------------------------------------------------
+
+interface CsvFaltanteRow {
+  fecha: string;
+  codModelo: string;
+  descripcion: string;
+  proveedor: string;
+  marca: string;
+  ocurrencias: number;
+  cantTotal: number;
+  montoTotal: number;
+}
+
+interface FaltantesCsvResponse {
+  ok: boolean;
+  rows: CsvFaltanteRow[];
+  minFecha: string | null;
+  maxFecha: string | null;
+  total: number;
+  error?: string;
+}
+
+function useFaltantesCSV() {
+  const [data, setData] = useState<FaltantesCsvResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = () => {
+    setLoading(true);
+    fetch("/api/faltantes/csv")
+      .then((r) => r.json())
+      .then((d: FaltantesCsvResponse) => {
+        if (!d.ok) throw new Error(d.error ?? "API error");
+        setData(d);
+        setError(null);
+      })
+      .catch((e) => setError(e?.message ?? "No se pudo cargar los faltantes"))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => { load(); }, []);
+
+  return { data, loading, error, reload: load };
+}
+
+// ---------------------------------------------------------------------------
 // Tab: Faltantes Operativos
 // ---------------------------------------------------------------------------
 
-
 function FaltantesTab() {
-  const { rows: allRows, loading, error } = useFaltantes();
+  const { data, loading, error, reload } = useFaltantesCSV();
 
-  const criticas  = allRows.filter((r) => r.urgencia === "critica").length;
-  const moderadas = allRows.filter((r) => r.urgencia === "moderada").length;
-  const vtaRiesgo = allRows.reduce((s, r) => s + r.vtaSemanal, 0);
+  const [desde, setDesde] = useState<string>("");
+  const [hasta, setHasta] = useState<string>("");
+
+  // Init date range once data arrives
+  useEffect(() => {
+    if (data?.minFecha && !desde) setDesde(data.minFecha);
+    if (data?.maxFecha && !hasta) setHasta(data.maxFecha);
+  }, [data]);
+
+  // Filter + aggregate
+  const aggregated = useMemo(() => {
+    if (!data?.rows) return [];
+    const filtered = data.rows.filter((r) => {
+      if (desde && r.fecha < desde) return false;
+      if (hasta && r.fecha > hasta) return false;
+      return true;
+    });
+
+    const map = new Map<string, {
+      codModelo: string; descripcion: string; proveedor: string; marca: string;
+      ocurrencias: number; cantTotal: number; montoTotal: number;
+    }>();
+
+    for (const r of filtered) {
+      const key = `${r.codModelo}|${r.proveedor}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.ocurrencias += r.ocurrencias;
+        existing.cantTotal   += r.cantTotal;
+        existing.montoTotal  += r.montoTotal;
+      } else {
+        map.set(key, {
+          codModelo:   r.codModelo,
+          descripcion: r.descripcion,
+          proveedor:   r.proveedor,
+          marca:       r.marca,
+          ocurrencias: r.ocurrencias,
+          cantTotal:   r.cantTotal,
+          montoTotal:  r.montoTotal,
+        });
+      }
+    }
+
+    return [...map.values()].sort((a, b) => b.ocurrencias - a.ocurrencias);
+  }, [data, desde, hasta]);
+
+  const totalSkus        = aggregated.length;
+  const totalOcurrencias = aggregated.reduce((s, r) => s + r.ocurrencias, 0);
+  const top15            = aggregated.slice(0, 15);
+
+  const BAR_COLOR = "#16a34a";
 
   return (
     <div className="space-y-6">
-      {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard icon={ShieldAlert}   label="Urgencia crítica"        value={loading ? "…" : criticas}                                           sub="Reclamar entrega hoy"   color="bg-red-100 text-red-700"       />
-        <KpiCard icon={AlertTriangle} label="Urgencia moderada"        value={loading ? "…" : moderadas}                                          sub="Emitir OC"              color="bg-amber-100 text-amber-700"   />
-        <KpiCard icon={PackageX}      label="SKUs en quiebre"         value={loading ? "…" : allRows.length}                                      sub="Total del catálogo"     color="bg-red-100 text-red-700"       />
-        <KpiCard icon={TrendingDown}  label="Vta. semanal en riesgo"  value={loading ? "…" : `${vtaRiesgo.toLocaleString("es-AR")} u`}            sub="Unidades potenciales"   color="bg-violet-100 text-violet-700" />
+      {/* Filters */}
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="flex flex-col gap-1">
+          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Desde</label>
+          <input
+            type="date"
+            value={desde}
+            min={data?.minFecha ?? undefined}
+            max={data?.maxFecha ?? undefined}
+            onChange={(e) => setDesde(e.target.value)}
+            className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Hasta</label>
+          <input
+            type="date"
+            value={hasta}
+            min={data?.minFecha ?? undefined}
+            max={data?.maxFecha ?? undefined}
+            onChange={(e) => setHasta(e.target.value)}
+            className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+        </div>
+        <button
+          onClick={reload}
+          className="h-9 inline-flex items-center gap-1.5 px-3 rounded-md border border-input text-xs font-semibold text-muted-foreground hover:text-foreground hover:border-foreground transition-colors"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          Actualizar
+        </button>
+        {loading && (
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />Cargando…
+          </span>
+        )}
+        {error && <span className="text-xs text-red-500">{error}</span>}
       </div>
 
-      {/* Table */}
+      {/* KPIs */}
+      <div className="grid grid-cols-2 gap-4">
+        <KpiCard
+          icon={Hash}
+          label="SKUs distintos en el período"
+          value={loading ? "…" : totalSkus.toLocaleString("es-AR")}
+          sub="Artículos con al menos un faltante"
+          color="bg-red-100 text-red-700"
+        />
+        <KpiCard
+          icon={PackageX}
+          label="Total de ocurrencias"
+          value={loading ? "…" : totalOcurrencias.toLocaleString("es-AR")}
+          sub="Suma de faltantes registrados"
+          color="bg-amber-100 text-amber-700"
+        />
+      </div>
+
+      {/* Bar chart — top 15 */}
+      {!loading && top15.length > 0 && (
+        <Card className="shadow-sm">
+          <CardContent className="p-5">
+            <p className="text-sm font-bold mb-1">Top 15 SKUs por ocurrencias</p>
+            <p className="text-xs text-muted-foreground mb-4">Artículos con mayor frecuencia de faltante en el período seleccionado</p>
+            <ResponsiveContainer width="100%" height={320}>
+              <BarChart
+                data={top15.map((r) => ({ name: r.codModelo, ocurrencias: r.ocurrencias, descripcion: r.descripcion }))}
+                layout="vertical"
+                margin={{ top: 0, right: 24, left: 8, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e5e7eb" />
+                <XAxis type="number" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  tick={{ fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={false}
+                  width={68}
+                />
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    const d = payload[0].payload as { name: string; ocurrencias: number; descripcion: string };
+                    return (
+                      <div className="rounded-lg border border-border bg-background shadow-md px-3 py-2 text-xs">
+                        <p className="font-bold text-foreground">{d.name}</p>
+                        <p className="text-muted-foreground truncate max-w-[200px]">{d.descripcion}</p>
+                        <p className="mt-1 font-semibold text-foreground">{d.ocurrencias.toLocaleString("es-AR")} ocurrencias</p>
+                      </div>
+                    );
+                  }}
+                />
+                <Bar dataKey="ocurrencias" radius={[0, 4, 4, 0]}>
+                  {top15.map((_, i) => (
+                    <Cell key={i} fill={i === 0 ? "#dc2626" : i < 3 ? "#f59e0b" : BAR_COLOR} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Full table */}
       <Card className="shadow-sm">
         <CardContent className="p-0">
           <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-            <p className="text-sm font-bold">Artículos con faltante operativo</p>
-            {loading
-              ? <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="w-3 h-3 animate-spin" />Cargando…</span>
-              : error
-                ? <span className="text-xs text-red-500">{error}</span>
-                : <span className="text-xs text-muted-foreground">{allRows.length} artículo{allRows.length !== 1 ? "s" : ""} · datos reales</span>
-            }
+            <div>
+              <p className="text-sm font-bold">Faltantes por artículo</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Agrupado por SKU · ordenado por ocurrencias</p>
+            </div>
+            {!loading && !error && (
+              <span className="text-xs text-muted-foreground shrink-0 ml-4">
+                {aggregated.length} SKU{aggregated.length !== 1 ? "s" : ""}
+              </span>
+            )}
           </div>
 
-          {!loading && allRows.length === 0 && (
+          {!loading && aggregated.length === 0 && (
             <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground">
               <PackageX className="w-8 h-8 opacity-30" />
-              <p className="text-sm">Sin faltantes detectados</p>
+              <p className="text-sm">Sin faltantes en el período seleccionado</p>
             </div>
           )}
 
-          {!loading && allRows.length > 0 && (
+          {!loading && aggregated.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-border bg-muted/30">
-                    <th className="text-left px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">SKU</th>
+                    <th className="text-center px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wide w-10">#</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Cód. Modelo</th>
                     <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Descripción</th>
                     <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Proveedor</th>
-                    <th className="text-center px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Cat.</th>
-                    <th className="text-right px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Vta. semanal</th>
-                    <th className="text-right px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">A pedir</th>
-                    <th className="text-center px-5 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Urgencia</th>
+                    <th className="text-left px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Marca</th>
+                    <th className="text-right px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Ocurrencias</th>
+                    <th className="text-right px-3 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Cant. total</th>
+                    <th className="text-right px-4 py-3 font-semibold text-muted-foreground uppercase tracking-wide">Monto total</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {allRows.map((row, i) => (
-                    <tr key={row.sku} className={`border-b border-border last:border-0 ${i % 2 === 0 ? "" : "bg-muted/10"}`}>
-                      <td className="px-5 py-3 font-mono font-semibold">{row.sku}</td>
+                  {aggregated.map((row, i) => (
+                    <tr
+                      key={`${row.codModelo}|${row.proveedor}`}
+                      className={`border-b border-border last:border-0 ${i % 2 === 0 ? "" : "bg-muted/10"}`}
+                    >
+                      <td className="px-4 py-3 text-center text-muted-foreground">{i + 1}</td>
+                      <td className="px-3 py-3 font-mono font-semibold text-foreground">{row.codModelo}</td>
                       <td className="px-3 py-3 text-foreground max-w-[220px] truncate">{row.descripcion}</td>
                       <td className="px-3 py-3 text-muted-foreground max-w-[160px] truncate">{row.proveedor}</td>
-                      <td className="px-3 py-3 text-center"><CatBadge cat={row.cat} /></td>
-                      <td className="px-3 py-3 text-right text-muted-foreground">{row.vtaSemanal.toLocaleString("es-AR")} u</td>
-                      <td className="px-3 py-3 text-right font-semibold text-foreground">{(row as ApiFaltante).cantidadAPedir?.toLocaleString("es-AR") ?? "—"} u</td>
-                      <td className="px-5 py-3 text-center"><UrgenciaBadge urgencia={row.urgencia} /></td>
+                      <td className="px-3 py-3 text-muted-foreground">{row.marca}</td>
+                      <td className="px-3 py-3 text-right font-bold text-foreground">{row.ocurrencias.toLocaleString("es-AR")}</td>
+                      <td className="px-3 py-3 text-right text-muted-foreground">{row.cantTotal.toLocaleString("es-AR")}</td>
+                      <td className="px-4 py-3 text-right text-muted-foreground">
+                        {row.montoTotal > 0
+                          ? `$ ${row.montoTotal.toLocaleString("es-AR", { maximumFractionDigits: 0 })}`
+                          : "—"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
