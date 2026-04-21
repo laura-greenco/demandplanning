@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import {
   BellRing, AlertTriangle, TrendingDown, Users,
   PackageX, BarChart3, MessageCircleWarning, ShieldAlert,
-  ArrowUpRight, ArrowDownRight, Minus, Loader2, Hash, RefreshCw,
+  ArrowUpRight, ArrowDownRight, Minus, Loader2, Hash, RefreshCw, DollarSign,
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
@@ -591,6 +591,7 @@ function FaltantesTab() {
 
   const totalSkus        = aggregated.length;
   const totalOcurrencias = aggregated.reduce((s, r) => s + r.ocurrencias, 0);
+  const totalMonto       = aggregated.reduce((s, r) => s + r.montoTotal, 0);
   const top15            = aggregated.slice(0, 15);
 
   const BAR_COLOR = "#16a34a";
@@ -637,7 +638,7 @@ function FaltantesTab() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <KpiCard
           icon={Hash}
           label="SKUs distintos en el período"
@@ -651,6 +652,13 @@ function FaltantesTab() {
           value={loading ? "…" : totalOcurrencias.toLocaleString("es-AR")}
           sub="Suma de faltantes registrados"
           color="bg-amber-100 text-amber-700"
+        />
+        <KpiCard
+          icon={DollarSign}
+          label="Monto del período"
+          value={loading ? "…" : `$ ${totalMonto.toLocaleString("es-AR", { maximumFractionDigits: 0 })}`}
+          sub="Impacto económico total"
+          color="bg-emerald-100 text-emerald-700"
         />
       </div>
 
