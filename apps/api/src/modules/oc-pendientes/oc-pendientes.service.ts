@@ -16,19 +16,33 @@ type Row = {
   montoTotalCabecera: number | null;
 };
 
+// fechaEntrega is stored as DD/MM/YYYY — convert to YYYY-MM-DD for comparison
+function parseDMY(s: string): string {
+  const [d, m, y] = s.split('/');
+  if (!d || !m || !y) return s;
+  return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+}
+
 function buildWhere(q: Record<string, string>) {
-  const { proveedor, marca, estado_pendiente, fecha_entrega_from, fecha_entrega_to } = q;
+  const { proveedor, marca, estado_pendiente } = q;
   const where: Record<string, unknown> = {};
-  if (fecha_entrega_from || fecha_entrega_to) {
-    where.fechaEntrega = {
-      ...(fecha_entrega_from ? { gte: fecha_entrega_from } : {}),
-      ...(fecha_entrega_to ? { lte: fecha_entrega_to } : {}),
-    };
-  }
+  // Date filtering is done in JS after loading (stored format is DD/MM/YYYY)
   if (proveedor) where.proveedor = proveedor;
   if (marca) where.marca = marca;
   if (estado_pendiente) where.estadoPendiente = estado_pendiente;
   return where;
+}
+
+function applyDateFilter(rows: Row[], q: Record<string, string>): Row[] {
+  const { fecha_entrega_from, fecha_entrega_to } = q;
+  if (!fecha_entrega_from && !fecha_entrega_to) return rows;
+  return rows.filter((r) => {
+    if (!r.fechaEntrega) return false;
+    const iso = parseDMY(r.fechaEntrega);
+    if (fecha_entrega_from && iso < fecha_entrega_from) return false;
+    if (fecha_entrega_to && iso > fecha_entrega_to) return false;
+    return true;
+  });
 }
 
 @Injectable()
@@ -37,7 +51,10 @@ export class OcPendientesService {
 
   async getSummary(query: Record<string, string>) {
     const where = buildWhere(query);
-    const rows = (await this.prisma.dashOcPendientesVencidas.findMany({ where })) as Row[];
+    const rows = applyDateFilter(
+      (await this.prisma.dashOcPendientesVencidas.findMany({ where })) as Row[],
+      query,
+    );
 
     if (rows.length === 0) {
       return {
@@ -61,7 +78,10 @@ export class OcPendientesService {
 
   async getTable(query: Record<string, string>) {
     const where = buildWhere(query);
-    const rows = (await this.prisma.dashOcPendientesVencidas.findMany({ where })) as Row[];
+    const rows = applyDateFilter(
+      (await this.prisma.dashOcPendientesVencidas.findMany({ where })) as Row[],
+      query,
+    );
 
     return rows
       .sort((a, b) => {
