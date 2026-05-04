@@ -96,7 +96,7 @@ function NoDataState() {
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Para activar este módulo:</p>
           <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal list-inside">
             <li>Publicar la hoja de OCs como CSV en Google Sheets</li>
-            <li>Agregar la variable de entorno <code className="bg-muted rounded px-1 font-mono">OC_DETALLE_CSV_URL</code></li>
+            <li>Agregar la variable de entorno <code className="bg-muted rounded px-1 font-mono">OC_SEGUIMIENTO_CSV_URL</code></li>
             <li>Presionar <strong>Sincronizar</strong> para cargar los datos</li>
           </ol>
           <p className="text-xs text-muted-foreground mt-3 font-semibold">Columnas esperadas en el CSV:</p>
