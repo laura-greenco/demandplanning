@@ -1,0 +1,79 @@
+name: Deploy to Cloud Run
+
+on:
+  push:
+    branches: [main]
+
+env:
+  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  REGION: southamerica-east1
+  API_SERVICE: demand-api
+  WEB_SERVICE: demand-web
+  REGISTRY: southamerica-east1-docker.pkg.dev
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.REGISTRY }} --quiet
+
+      - name: Build & push API image
+        run: |
+          docker build \
+            -f apps/api/Dockerfile \
+            -t ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/demand/${{ env.API_SERVICE }}:${{ github.sha }} \
+            -t ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/demand/${{ env.API_SERVICE }}:latest \
+            .
+          docker push ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/demand/${{ env.API_SERVICE }} --all-tags
+
+      - name: Build & push Web image
+        run: |
+          docker build \
+            -f artifacts/greenco-dashboard/Dockerfile \
+            -t ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/demand/${{ env.WEB_SERVICE }}:${{ github.sha }} \
+            -t ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/demand/${{ env.WEB_SERVICE }}:latest \
+            .
+          docker push ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/demand/${{ env.WEB_SERVICE }} --all-tags
+
+      - name: Deploy API to Cloud Run
+        run: |
+          gcloud run deploy ${{ env.API_SERVICE }} \
+            --image ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/demand/${{ env.API_SERVICE }}:${{ github.sha }} \
+            --region ${{ env.REGION }} \
+            --platform managed \
+            --no-allow-unauthenticated \
+            --add-cloudsql-instances ${{ secrets.CLOUD_SQL_INSTANCE }} \
+            --set-secrets DATABASE_URL=DATABASE_URL:latest,OC_SEGUIMIENTO_CSV_URL=OC_SEGUIMIENTO_CSV_URL:latest,OC_PENDIENTES_VENCIDAS_CSV_URL=OC_PENDIENTES_VENCIDAS_CSV_URL:latest,FACT_PLAN_ACCION_CSV_URL=FACT_PLAN_ACCION_CSV_URL:latest,FACT_CATALOGO_CSV_URL=FACT_CATALOGO_CSV_URL:latest,STOCK_BREAK_API_URL=STOCK_BREAK_API_URL:latest,STOCK_BREAK_API_KEY=STOCK_BREAK_API_KEY:latest
+
+      - name: Get API URL
+        id: api-url
+        run: |
+          URL=$(gcloud run services describe ${{ env.API_SERVICE }} \
+            --region ${{ env.REGION }} \
+            --format 'value(status.url)')
+          echo "url=$URL" >> $GITHUB_OUTPUT
+
+      - name: Deploy Web to Cloud Run
+        run: |
+          gcloud run deploy ${{ env.WEB_SERVICE }} \
+            --image ${{ env.REGISTRY }}/${{ env.PROJECT_ID }}/demand/${{ env.WEB_SERVICE }}:${{ github.sha }} \
+            --region ${{ env.REGION }} \
+            --platform managed \
+            --allow-unauthenticated \
+            --set-env-vars API_URL=${{ steps.api-url.outputs.url }}
