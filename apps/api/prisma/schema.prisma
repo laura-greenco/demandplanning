@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model DashSemanalProveedor {
+  id                 Int    @id @default(autoincrement())
+  semana             String
+  mesOc              String @default("") @map("mes_oc")
+  anioOc             String @default("") @map("anio_oc")
+  proveedor          String
+  unidadesPedidas    Int    @default(0) @map("unidades_pedidas")
+  unidadesRecibidas  Int    @default(0) @map("unidades_recibidas")
+  unidadesRechazadas Int    @default(0) @map("unidades_rechazadas")
+  fillRate           Float  @default(0) @map("fill_rate")
+
+  @@map("dash_semanal_proveedor")
+}
+
+model DashMarcaConserva {
+  id                      Int    @id @default(autoincrement())
+  proveedor               String
+  marca                   String
+  marcaNormalizada        String @default("") @map("marca_normalizada")
+  conservacion            String
+  conservacionNormalizada String @default("") @map("conservacion_normalizada")
+  unidadesPedidas         Int    @default(0) @map("unidades_pedidas")
+  unidadesRecibidas       Int    @default(0) @map("unidades_recibidas")
+  fillRate                Float  @default(0) @map("fill_rate")
+
+  @@map("dash_marca_conserva")
+}
+
+model DashSku {
+  id                      Int    @id @default(autoincrement())
+  proveedor               String
+  sku                     String
+  descripcion             String @default("")
+  marca                   String @default("")
+  marcaNormalizada        String @default("") @map("marca_normalizada")
+  conservacion            String @default("")
+  conservacionNormalizada String @default("") @map("conservacion_normalizada")
+  unidadesPedidas         Int    @default(0) @map("unidades_pedidas")
+  unidadesRecibidas       Int    @default(0) @map("unidades_recibidas")
+  fillRate                Float  @default(0) @map("fill_rate")
+
+  @@map("dash_sku")
+}
+
+model DashOcCabecera {
+  id               Int     @id @default(autoincrement())
+  oc               String?
+  ocRaw            String? @map("oc_raw")
+  fechaOc          String? @map("fecha_oc")
+  semanaOc         String? @map("semana_oc")
+  mesOc            String? @map("mes_oc")
+  anioOc           String? @map("anio_oc")
+  proveedor        String?
+  totalCabecera    Float?  @default(0) @map("total_cabecera")
+  lineasMatcheadas Int?    @default(0) @map("lineas_matcheadas")
+  estadoMatch      String? @map("estado_match")
+
+  @@map("dash_oc_cabecera")
+}
+
+model DashOcDetalle {
+  id                      Int     @id @default(autoincrement())
+  fechaOc                 String? @map("fecha_oc")
+  semanaOc                String? @map("semana_oc")
+  mesOc                   String? @map("mes_oc")
+  anioOc                  String? @map("anio_oc")
+  oc                      String?
+  ocRaw                   String? @map("oc_raw")
+  proveedor               String?
+  marcaNormalizada        String? @map("marca_normalizada")
+  conservacionNormalizada String? @map("conservacion_normalizada")
+  descripcion             String?
+  codModelo               String? @map("cod_modelo")
+  codModeloBase           String? @map("cod_modelo_base")
+  cantidadPedida          Int?    @default(0) @map("cantidad_pedida")
+  cantidadRecibida        Int?    @map("cantidad_recibida")
+  precioUnitario          Float?  @default(0) @map("precio_unitario")
+  montoEstimadoDetalle    Float?  @default(0) @map("monto_pedido")
+  montoOcCabecera         Float?  @map("monto_oc_cabecera")
+  estadoMatch             String? @map("estado_match")
+
+  @@map("dash_oc_detalle")
+}
+
+model DashOcPendientesVencidas {
+  id                    Int     @id @default(autoincrement())
+  oc                    String?
+  proveedor             String?
+  marca                 String?
+  fechaOc               String? @map("fecha_oc")
+  fechaEntrega          String? @map("fecha_entrega")
+  diasVencida           Int?    @default(0) @map("dias_vencida")
+  cantidadPedidaTotal   Float?  @default(0) @map("cantidad_pedida_total")
+  cantidadRecibidaTotal Float?  @default(0) @map("cantidad_recibida_total")
+  pendienteUnidades     Float?  @default(0) @map("pendiente_unidades")
+  estadoPendiente       String? @map("estado_pendiente")
+  flagVencida           String? @map("flag_vencida")
+  montoTotalCabecera    Float?  @default(0) @map("monto_total_cabecera")
+
+  @@map("dash_oc_pendientes_vencidas")
+}
+
+model FactPlanAccion {
+  id                  Int     @id @default(autoincrement())
+  proveedor           String?
+  codModelo           String? @map("cod_modelo")
+  descripcion         String?
+  categoria           String?
+  ventaSemanal        Float?  @default(0) @map("venta_semanal")
+  leadTimeDias        Int?    @default(0) @map("lead_time_dias")
+  stockSeguridad      Float?  @default(0) @map("stock_seguridad")
+  stockMaximo         Float?  @default(0) @map("stock_maximo")
+  cantidadPendienteOc Float?  @default(0) @map("cantidad_pendiente_oc")
+  cantidadAPedir      Float?  @default(0) @map("cantidad_a_pedir")
+  accionSugerida      String? @map("accion_sugerida")
+  diasDemora          Int?    @map("dias_demora")
+
+  @@map("fact_plan_accion")
+}
+
+model FactCatalogo {
+  id               Int     @id @default(autoincrement())
+  proveedor        String?
+  categoria        String?
+  articulosActivos Int?    @default(0) @map("articulos_activos")
+
+  @@map("fact_catalogo")
+}
+
+model DashRecepciones {
+  id                Int     @id @default(autoincrement())
+  proveedor         String?
+  oc                String?
+  fechaOc           String? @map("fecha_oc")
+  fechaRecepcion    String? @map("fecha_recepcion")
+  ltPactadoCorridos Int?    @map("lt_pactado_corridos")
+
+  @@map("dash_recepciones")
+}
